@@ -1,0 +1,341 @@
+import {
+  registerSchema,
+  loginSchema,
+  refreshTokenSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+  resendVerificationSchema
+} from "./auth.validation.js";
+import {
+  registerUser,
+  loginUser,
+  refreshUserSession,
+  logoutUser,
+  requestPasswordReset,
+  updateUserPassword,
+  resendVerificationEmail
+} from "./auth.service.js";
+
+export const register = async (req, res) => {
+  try {
+    const validation = registerSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    const result = await registerUser(validation.data);
+
+    return res.status(201).json({
+      success: true,
+      message: "Registration request received. Please verify your email.",
+      data: {
+        userId: result.user?.id ?? null,
+        email: result.user?.email ?? null,
+        emailConfirmationRequired: !result.session
+      }
+    });
+
+  } catch (error) {
+    console.error("Registration error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status,
+      details: error.details,
+      hint: error.hint
+    });
+
+    return res.status(400).json({
+      success: false,
+      message: "Registration failed. Check backend logs."
+    });
+  }
+};
+
+
+export const login = async (req, res) => {
+  try {
+    // 1. Validate login credentials
+    const validation = loginSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    // 2. Authenticate participant
+    const result = await loginUser(validation.data);
+
+    // 3. Return authentication result
+    return res.status(200).json({
+      success: true,
+      message: "Login successful",
+      data: {
+        user: {
+          id: result.user.id,
+          email: result.user.email
+        },
+        session: {
+          accessToken: result.session.access_token,
+          refreshToken: result.session.refresh_token,
+          expiresAt: result.session.expires_at
+        },
+        profile: result.profile,
+        profileCompletionRequired: result.profileCompletionRequired
+      }
+    });
+
+  } catch (error) {
+    console.error("Login error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    if (error.code === "email_not_confirmed") {
+      return res.status(403).json({
+        success: false,
+        message: "Please verify your email before logging in."
+      });
+    }
+
+    if (
+      error.code === "invalid_credentials" ||
+      error.code === "invalid_grant"
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password."
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to log in. Please try again."
+    });
+  }
+};
+
+
+export const getCurrentUser = async (req, res) => {
+  return res.status(200).json({
+    success: true,
+    message: "Authenticated successfully",
+    data: {
+      user: {
+        id: req.user.id,
+        email: req.user.email
+      }
+    }
+  });
+};
+
+
+export const refreshSession = async (req, res) => {
+  try {
+    const validation = refreshTokenSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    const result = await refreshUserSession(
+      validation.data.refreshToken
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Session refreshed successfully",
+      data: {
+        user: {
+          id: result.user.id,
+          email: result.user.email
+        },
+        session: {
+          accessToken: result.session.access_token,
+          refreshToken: result.session.refresh_token,
+          expiresAt: result.session.expires_at
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error("Session refresh error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(401).json({
+      success: false,
+      message: "Session refresh failed. Please log in again."
+    });
+  }
+};
+
+
+export const logout = async (req, res) => {
+  try {
+    await logoutUser(req.accessToken);
+
+    return res.status(200).json({
+      success: true,
+      message: "Logout successful."
+    });
+
+  } catch (error) {
+    console.error("Logout error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to log out. Please try again."
+    });
+  }
+};
+
+
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const validation = forgotPasswordSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    await requestPasswordReset(validation.data.email);
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "If an account exists with this email, a password-reset link will be sent."
+    });
+
+  } catch (error) {
+    console.error("Forgot password error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to process your request. Please try again."
+    });
+  }
+};
+
+
+
+
+export const resetPassword = async (req, res) => {
+  try {
+    const validation = resetPasswordSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    const user = await updateUserPassword(
+      validation.data.tokenHash,
+      validation.data.newPassword
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successful.",
+      data: {
+        userId: user.id
+      }
+    });
+
+  } catch (error) {
+    console.error("Password reset error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(400).json({
+      success: false,
+      message: "Invalid or expired recovery link, or password update failed."
+    });
+  }
+};
+
+
+
+export const resendVerification = async (req, res) => {
+  try {
+    const validation = resendVerificationSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validation failed",
+        errors: validation.error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message
+        }))
+      });
+    }
+
+    await resendVerificationEmail(validation.data.email);
+
+    return res.status(200).json({
+      success: true,
+      message:
+        "If the account requires verification, a confirmation email will be sent."
+    });
+
+  } catch (error) {
+    console.error("Resend verification error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to process the request. Please try again."
+    });
+  }
+};
