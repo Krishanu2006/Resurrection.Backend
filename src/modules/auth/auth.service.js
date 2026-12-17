@@ -133,6 +133,33 @@ export const getOrCreateUserProfile = async (user, accessToken) => {
   };
 };
 
+export const updateUserProfile = async (
+  user,
+  accessToken,
+  { fullName, collegeName, phone }
+) => {
+  const userSupabase = createUserClient(accessToken);
+  const { data, error } = await userSupabase
+    .from("profiles")
+    .upsert(
+      {
+        id: user.id,
+        full_name: fullName.trim(),
+        college_name: collegeName.trim(),
+        phone: phone.trim()
+      },
+      { onConflict: "id" }
+    )
+    .select()
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data;
+};
+
 
 export const authenticateOAuthUser = async (accessToken) => {
   // 1. Create a user-scoped Supabase client.
@@ -166,6 +193,25 @@ export const authenticateOAuthUser = async (accessToken) => {
   };
 };
 
+export const createOAuthUrl = async (provider) => {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: `${env.frontendUrl}/auth/callback`,
+      skipBrowserRedirect: true
+    }
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data.url) {
+    throw new Error("Unable to create the OAuth sign-in URL.");
+  }
+
+  return data.url;
+};
 
 // --------------------------------------------------
 // USER LOGIN
@@ -285,6 +331,44 @@ export const updateUserPassword = async (tokenHash, newPassword) => {
   }
 
   // Update password.
+  const { data, error } = await recoveryClient.auth.updateUser({
+    password: newPassword
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  return data.user;
+};
+
+export const updateUserPasswordWithSession = async ({
+  accessToken,
+  refreshToken,
+  newPassword
+}) => {
+  const recoveryClient = createClient(
+    env.supabaseUrl,
+    env.supabasePublishableKey,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false
+      }
+    }
+  );
+
+  const { data: sessionData, error: sessionError } =
+    await recoveryClient.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken
+    });
+
+  if (sessionError || !sessionData?.user) {
+    throw sessionError || new Error("Invalid recovery session.");
+  }
+
   const { data, error } = await recoveryClient.auth.updateUser({
     password: newPassword
   });

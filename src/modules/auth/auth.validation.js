@@ -58,12 +58,21 @@ export const forgotPasswordSchema = z.object({
 
 
 export const resetPasswordSchema = z.object({
-  tokenHash: z.string().min(1, "Recovery token is required"),
+  tokenHash: z.string().min(1, "Recovery token is required").optional(),
+  accessToken: z.string().min(1).optional(),
+  refreshToken: z.string().min(1).optional(),
   newPassword: z
     .string()
     .min(8, "Password must contain at least 8 characters")
     .max(72)
-});
+}).refine(
+  (value) =>
+    Boolean(value.tokenHash) ||
+    Boolean(value.accessToken && value.refreshToken),
+  {
+    message: "A recovery token or recovery session is required"
+  }
+);
 
 
 export const resendVerificationSchema = z.object({
@@ -73,4 +82,17 @@ export const resendVerificationSchema = z.object({
     .email("Invalid email address")
     .max(255)
     .transform((value) => value.toLowerCase())
+});
+
+export const profileSchema = z.object({
+  fullName: z.string().trim().min(2).max(100),
+  collegeName: z.string().trim().min(2).max(150),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9().\s-]{7,20}$/, "Enter a valid phone number")
+});
+
+export const oauthUrlSchema = z.object({
+  provider: z.enum(["google", "github"])
 });

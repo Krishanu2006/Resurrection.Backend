@@ -44,6 +44,11 @@ Resurrection-Backend/
 │   ├── app.js
 │   └── server.js
 │
+├── frontend/
+│   ├── app.js
+│   ├── index.html
+│   └── styles.css
+│
 ├── test/
 │   └── github-oauth.js
 │
@@ -69,7 +74,7 @@ SUPABASE_URL=your_supabase_project_url
 SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 SUPABASE_SECRET_KEY=your_supabase_secret_key
 
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:5000
 ```
 
 **Important:**
@@ -109,10 +114,15 @@ The backend runs at:
 http://localhost:5000
 ```
 
-Health endpoint:
+Open the signup/login frontend at the root URL. It uses the backend's same-origin `/api/auth/register` and `/api/auth/login` endpoints.
+
+The frontend also supports profile completion, Google/GitHub sign-in, email verification resend, password reset, session refresh, current-user lookup, and logout. Email verification links return to `/auth/callback`; password reset links return to `/auth/reset-password`.
+
+Health endpoints:
 
 ```http
-GET /api/health
+GET /
+GET /health
 ```
 
 Expected response:
@@ -123,6 +133,8 @@ Expected response:
   "message": "Resurrection Backend is running"
 }
 ```
+
+`GET /api/health` is also available for compatibility.
 
 ---
 
@@ -155,6 +167,19 @@ User information is stored in Supabase Auth metadata, including:
 - College name
 
 Email verification is required as part of the registration flow.
+
+### Email delivery setup
+
+The application requests confirmation emails through Supabase Auth; the backend does not send mail directly. Supabase's built-in SMTP service is intended for testing, only delivers to authorized project-team addresses, and currently has a two-messages-per-hour limit. For other recipients, configure a custom SMTP provider in the Supabase Dashboard under **Authentication → SMTP Settings** (see [Supabase custom SMTP setup](https://supabase.com/docs/guides/auth/auth-smtp)). Keep the SMTP credentials in Supabase, not in frontend files or this repository.
+
+In the Supabase Dashboard, set the Site URL to `http://localhost:5000` and add these redirect URLs under **Authentication → URL Configuration** (see [Supabase redirect URL docs](https://supabase.com/docs/guides/auth/redirect-urls)):
+
+```text
+http://localhost:5000/auth/callback
+http://localhost:5000/auth/reset-password
+```
+
+Confirm that email confirmation is enabled under **Authentication → Providers → Email**. Check **Authentication → Logs** for delivery errors. Once custom SMTP and the redirect URLs are configured, use **Resend verification email** on the frontend to request a new message.
 
 Password login uses Supabase's `signInWithPassword()` method.
 
@@ -379,12 +404,14 @@ Base path:
 | POST | `/refresh` | Refresh authentication session |
 | POST | `/logout` | Logout current session |
 | GET | `/me` | Retrieve current authenticated user |
+| PUT | `/profile` | Save the authenticated participant's profile |
 | POST | `/forgot-password` | Request password reset |
-| POST | `/reset-password` | Update password using recovery token |
+| POST | `/reset-password` | Update password using a recovery token or session |
 | POST | `/resend-verification` | Resend email verification |
+| POST | `/oauth/url` | Start Google/GitHub OAuth |
 | POST | `/oauth/session` | Validate Google/GitHub OAuth session |
 
-Authentication middleware is applied to protected routes such as `/me` and `/logout`.
+Authentication middleware is applied to protected routes such as `/me`, `/profile`, and `/logout`.
 
 ---
 

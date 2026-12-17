@@ -4,7 +4,9 @@ import {
   refreshTokenSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
-  resendVerificationSchema
+  resendVerificationSchema,
+  oauthUrlSchema,
+  profileSchema
 } from "./auth.validation.js";
 import {
   registerUser,
@@ -14,8 +16,54 @@ import {
   requestPasswordReset,
   updateUserPassword,
   resendVerificationEmail,
-  authenticateOAuthUser
+  authenticateOAuthUser,
+  createOAuthUrl,
+  updateUserPasswordWithSession,
+  updateUserProfile
 } from "./auth.service.js";
+
+const getEmailDeliveryFailure = (error) => {
+  const code = String(error?.code || "").toLowerCase();
+  const message = String(error?.message || "").toLowerCase();
+
+  if (
+    code === "email_address_not_authorized" ||
+    message.includes("email address not authorized")
+  ) {
+    return {
+      status: 503,
+      message:
+        "Supabase's default email service only sends to project team addresses. Configure custom SMTP in Supabase Auth settings to email other users."
+    };
+  }
+
+  if (
+    code === "over_email_send_rate_limit" ||
+    code === "over_request_rate_limit" ||
+    message.includes("rate limit")
+  ) {
+    return {
+      status: 429,
+      message:
+        "Supabase's email rate limit was reached. Wait before retrying or configure custom SMTP."
+    };
+  }
+
+  if (
+    code.includes("smtp") ||
+    message.includes("smtp") ||
+    message.includes("sending confirmation email") ||
+    message.includes("sending recovery email")
+  ) {
+    return {
+      status: 502,
+      message:
+        "Supabase could not deliver the email. Check Supabase Auth email logs and SMTP settings."
+    };
+  }
+
+  return null;
+};
 
 export const register = async (req, res) => {
   try {
@@ -34,13 +82,17 @@ export const register = async (req, res) => {
 
     const result = await registerUser(validation.data);
 
+    const emailConfirmationRequired = !result.session;
+
     return res.status(201).json({
       success: true,
-      message: "Registration request received. Please verify your email.",
+      message: emailConfirmationRequired
+        ? "Registration request received. Please verify your email."
+        : "Account created. You can now log in.",
       data: {
         userId: result.user?.id ?? null,
         email: result.user?.email ?? null,
-        emailConfirmationRequired: !result.session
+        emailConfirmationRequired
       }
     });
 
@@ -52,6 +104,14 @@ export const register = async (req, res) => {
       details: error.details,
       hint: error.hint
     });
+
+    const emailFailure = getEmailDeliveryFailure(error);
+    if (emailFailure) {
+      return res.status(emailFailure.status).json({
+        success: false,
+        message: emailFailure.message
+      });
+    }
 
     return res.status(400).json({
       success: false,
@@ -142,6 +202,46 @@ export const getCurrentUser = async (req, res) => {
       }
     }
   });
+};
+
+export const saveProfile = async (req, res) => {
+  const validation = profileSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation failed",
+      errors: validation.error.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message
+      }))
+    });
+  }
+
+  try {
+    const profile = await updateUserProfile(
+      req.user,
+      req.accessToken,
+      validation.data
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile saved successfully.",
+      data: { profile }
+    });
+  } catch (error) {
+    console.error("Profile save error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to save the profile. Check the profiles table and its row-level security policy."
+    });
+  }
 };
 
 
@@ -250,6 +350,14 @@ export const forgotPassword = async (req, res) => {
       status: error.status
     });
 
+    const emailFailure = getEmailDeliveryFailure(error);
+    if (emailFailure) {
+      return res.status(emailFailure.status).json({
+        success: false,
+        message: emailFailure.message
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Unable to process your request. Please try again."
@@ -275,10 +383,12 @@ export const resetPassword = async (req, res) => {
       });
     }
 
-    const user = await updateUserPassword(
-      validation.data.tokenHash,
-      validation.data.newPassword
-    );
+    const user = validation.data.tokenHash
+      ? await updateUserPassword(
+          validation.data.tokenHash,
+          validation.data.newPassword
+        )
+      : await updateUserPasswordWithSession(validation.data);
 
     return res.status(200).json({
       success: true,
@@ -334,6 +444,14 @@ export const resendVerification = async (req, res) => {
       status: error.status
     });
 
+    const emailFailure = getEmailDeliveryFailure(error);
+    if (emailFailure) {
+      return res.status(emailFailure.status).json({
+        success: false,
+        message: emailFailure.message
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Unable to process the request. Please try again."
@@ -341,6 +459,36 @@ export const resendVerification = async (req, res) => {
   }
 };
 
+export const oauthUrl = async (req, res) => {
+  const validation = oauthUrlSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      success: false,
+      message: "Choose a supported sign-in provider."
+    });
+  }
+
+  try {
+    const url = await createOAuthUrl(validation.data.provider);
+
+    return res.status(200).json({
+      success: true,
+      data: { url }
+    });
+  } catch (error) {
+    console.error("OAuth URL error:", {
+      message: error.message,
+      code: error.code,
+      status: error.status
+    });
+
+    return res.status(502).json({
+      success: false,
+      message: "Unable to start social sign-in. Check the provider settings in Supabase."
+    });
+  }
+};
 
 export const oauthSession = async (req, res, next) => {
   try {

@@ -4,11 +4,13 @@ import {
   register,
   login,
   getCurrentUser,
+  saveProfile,
   refreshSession,
   logout,
   forgotPassword,
   resetPassword,
   resendVerification,
+  oauthUrl,
   oauthSession
 } from "./auth.controller.js";
 
@@ -20,12 +22,14 @@ router.post("/register", register);
 router.post("/login", login);
 router.post("/refresh", refreshSession);
 router.post("/forgot-password", forgotPassword);
+router.post("/resend-verification", resendVerification);
+router.post("/oauth/url", oauthUrl);
 router.post("/oauth/session", oauthSession);
 
 // Protected routes
 router.get("/me", authenticateUser, getCurrentUser);
+router.put("/profile", authenticateUser, saveProfile);
 router.post("/logout", authenticateUser, logout);
 router.post("/reset-password", resetPassword);
-router.post("/resend-verification", resendVerification);
 
 export default router;
