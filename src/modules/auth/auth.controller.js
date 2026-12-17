@@ -13,7 +13,8 @@ import {
   logoutUser,
   requestPasswordReset,
   updateUserPassword,
-  resendVerificationEmail
+  resendVerificationEmail,
+  authenticateOAuthUser
 } from "./auth.service.js";
 
 export const register = async (req, res) => {
@@ -337,5 +338,29 @@ export const resendVerification = async (req, res) => {
       success: false,
       message: "Unable to process the request. Please try again."
     });
+  }
+};
+
+
+export const oauthSession = async (req, res, next) => {
+  try {
+    const { accessToken } = req.body;
+
+    if (!accessToken) {
+      return res.status(400).json({
+        success: false,
+        message: "Access token is required."
+      });
+    }
+
+    const result = await authenticateOAuthUser(accessToken);
+
+    return res.status(200).json({
+      success: true,
+      message: "OAuth authentication successful.",
+      data: result
+    });
+  } catch (error) {
+    next(error);
   }
 };

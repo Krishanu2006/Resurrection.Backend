@@ -1,7 +1,11 @@
 
-import { supabase,supabaseAdmin } from "../../config/supabase.js";
+import { supabase, supabaseAdmin } from "../../config/supabase.js";
 import { env } from "../../config/env.js";
 import { createClient } from "@supabase/supabase-js";
+
+// --------------------------------------------------
+// USER REGISTRATION
+// --------------------------------------------------
 
 export const registerUser = async ({
   fullName,
@@ -31,6 +35,9 @@ export const registerUser = async ({
   };
 };
 
+// --------------------------------------------------
+// USER-SCOPED SUPABASE CLIENT
+// --------------------------------------------------
 
 const createUserClient = (accessToken) => {
   return createClient(
@@ -51,24 +58,14 @@ const createUserClient = (accessToken) => {
   );
 };
 
-export const loginUser = async ({ email, password }) => {
-  // 1. Authenticate participant
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password
-  });
+// --------------------------------------------------
+// GET OR CREATE USER PROFILE
+// --------------------------------------------------
 
-  if (error) {
-    throw error;
-  }
+export const getOrCreateUserProfile = async (user, accessToken) => {
+  const userSupabase = createUserClient(accessToken);
 
-  const { user, session } = data;
-
-  // 2. Create a user-scoped Supabase client
-  // This ensures profile operations follow RLS.
-  const userSupabase = createUserClient(session.access_token);
-
-  // 3. Check whether the participant profile exists
+  // 1. Check whether the profile already exists.
   const { data: existingProfile, error: profileError } =
     await userSupabase
       .from("profiles")
@@ -80,37 +77,48 @@ export const loginUser = async ({ email, password }) => {
     throw profileError;
   }
 
+  // 2. If profile exists, check completion status.
   if (existingProfile) {
+    const profileCompletionRequired =
+      !existingProfile.full_name?.trim() ||
+      !existingProfile.college_name?.trim() ||
+      !existingProfile.phone?.trim();
+
     return {
-      user,
-      session,
       profile: existingProfile,
-      profileCompletionRequired: false
+      profileCompletionRequired
     };
   }
 
-  // 4. Retrieve registration information from Auth metadata
-  const fullName = user.user_metadata?.full_name;
-  const collegeName = user.user_metadata?.college_name;
+  // 3. Retrieve available information from Auth metadata.
+  const fullName =
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name;
 
-  // OAuth users may need to complete their profile later.
-  if (!fullName || !collegeName) {
+  const collegeName = user.user_metadata?.college_name;
+  const phone = user.user_metadata?.phone;
+
+  // 4. Check whether all mandatory fields are available.
+  if (
+    !fullName?.trim() ||
+    !collegeName?.trim() ||
+    !phone?.trim()
+  ) {
     return {
-      user,
-      session,
       profile: null,
       profileCompletionRequired: true
     };
   }
 
-  // 5. Create the missing participant profile
+  // 5. Create the participant profile.
   const { data: newProfile, error: insertError } =
     await userSupabase
       .from("profiles")
       .insert({
         id: user.id,
-        full_name: fullName,
-        college_name: collegeName
+        full_name: fullName.trim(),
+        college_name: collegeName.trim(),
+        phone: phone.trim()
       })
       .select()
       .single();
@@ -120,13 +128,78 @@ export const loginUser = async ({ email, password }) => {
   }
 
   return {
-    user,
-    session,
     profile: newProfile,
     profileCompletionRequired: false
   };
 };
 
+
+export const authenticateOAuthUser = async (accessToken) => {
+  // 1. Create a user-scoped Supabase client.
+  const userSupabase = createUserClient(accessToken);
+
+  // 2. Verify the access token and retrieve the authenticated user.
+  const { data, error } = await userSupabase.auth.getUser();
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data.user) {
+    throw new Error("Invalid or expired authentication session.");
+  }
+
+  const user = data.user;
+
+  // 3. Retrieve or create the participant profile.
+  const profileResult = await getOrCreateUserProfile(
+    user,
+    accessToken
+  );
+
+  // 4. Return authentication details.
+  return {
+    user,
+    profile: profileResult.profile,
+    profileCompletionRequired:
+      profileResult.profileCompletionRequired
+  };
+};
+
+
+// --------------------------------------------------
+// USER LOGIN
+// --------------------------------------------------
+
+export const loginUser = async ({ email, password }) => {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    throw error;
+  }
+
+  const { user, session } = data;
+
+  const profileResult = await getOrCreateUserProfile(
+    user,
+    session.access_token
+  );
+
+  return {
+    user,
+    session,
+    profile: profileResult.profile,
+    profileCompletionRequired:
+      profileResult.profileCompletionRequired
+  };
+};
+
+// --------------------------------------------------
+// REFRESH USER SESSION
+// --------------------------------------------------
 
 export const refreshUserSession = async (refreshToken) => {
   const { data, error } = await supabase.auth.refreshSession({
@@ -147,6 +220,10 @@ export const refreshUserSession = async (refreshToken) => {
   };
 };
 
+// --------------------------------------------------
+// USER LOGOUT
+// --------------------------------------------------
+
 export const logoutUser = async (accessToken) => {
   const { error } = await supabaseAdmin.auth.admin.signOut(
     accessToken,
@@ -160,6 +237,9 @@ export const logoutUser = async (accessToken) => {
   return true;
 };
 
+// --------------------------------------------------
+// PASSWORD RESET REQUEST
+// --------------------------------------------------
 
 export const requestPasswordReset = async (email) => {
   const { data, error } = await supabase.auth.resetPasswordForEmail(
@@ -176,9 +256,9 @@ export const requestPasswordReset = async (email) => {
   return data;
 };
 
-
-
-
+// --------------------------------------------------
+// UPDATE USER PASSWORD
+// --------------------------------------------------
 
 export const updateUserPassword = async (tokenHash, newPassword) => {
   const recoveryClient = createClient(
@@ -193,7 +273,7 @@ export const updateUserPassword = async (tokenHash, newPassword) => {
     }
   );
 
-  // Verify that this is a valid password-recovery token.
+  // Verify password-recovery token.
   const { data: verificationData, error: verificationError } =
     await recoveryClient.auth.verifyOtp({
       token_hash: tokenHash,
@@ -204,17 +284,21 @@ export const updateUserPassword = async (tokenHash, newPassword) => {
     throw verificationError || new Error("Invalid recovery session.");
   }
 
-  // Update the password using the verified recovery session.
+  // Update password.
   const { data, error } = await recoveryClient.auth.updateUser({
     password: newPassword
   });
 
-  if (error) throw error;
+  if (error) {
+    throw error;
+  }
 
   return data.user;
 };
 
-
+// --------------------------------------------------
+// RESEND VERIFICATION EMAIL
+// --------------------------------------------------
 
 export const resendVerificationEmail = async (email) => {
   const { data, error } = await supabase.auth.resend({

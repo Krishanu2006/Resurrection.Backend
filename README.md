@@ -1,8 +1,8 @@
 # Resurraction Backend
 
-Backend API for the **Resurraction** event platform, built using Node.js, Express.js, and Supabase.
+Backend service for the **Resurraction** event management platform, built using Node.js, Express.js, and Supabase.
 
-The current development scope focuses on participant authentication, session management, email verification, and password recovery.
+The backend follows a modular MVC architecture, with Supabase handling authentication and database operations, while Express manages application-level business logic and API endpoints.
 
 ---
 
@@ -12,14 +12,12 @@ The current development scope focuses on participant authentication, session man
 |---|---|
 | Node.js | JavaScript runtime |
 | Express.js 5 | Backend framework |
-| Supabase | Authentication and database |
-| PostgreSQL | Database managed by Supabase |
+| Supabase | Authentication and PostgreSQL database |
+| Supabase Auth | Email/password, Google and GitHub authentication |
+| Supabase JS | Supabase client integration |
 | Zod | Request validation |
 | Helmet | HTTP security headers |
-| Resend | SMTP email delivery through Supabase |
-| Nodemon | Development server |
-
-**Architecture:** Modular MVC-style organization with separate configuration, middleware, controllers, services, and validation.
+| Argon2 | Password hashing utilities |
 
 ---
 
@@ -46,27 +44,22 @@ Resurrection-Backend/
 │   ├── app.js
 │   └── server.js
 │
+├── test/
+│   └── github-oauth.js
+│
+├── .env
 ├── .gitignore
 ├── package.json
-├── package-lock.json
 └── README.md
 ```
 
-### Folder responsibilities
-
-- `config/`: Environment configuration and Supabase client initialization.
-- `middleware/`: Authentication and request-processing middleware.
-- `modules/auth/`: Authentication-related routes, controllers, services, and validation.
-- `app.js`: Express application configuration.
-- `server.js`: Starts the backend server.
+The `test/github-oauth.js` file is a temporary development harness used to test OAuth without modifying the frontend.
 
 ---
 
 ## 3. Environment Configuration
 
 Create a `.env` file in the project root.
-
-Required environment variables:
 
 ```env
 PORT=5000
@@ -80,316 +73,20 @@ FRONTEND_URL=http://localhost:5173
 ```
 
 **Important:**
+- Never expose `SUPABASE_SECRET_KEY` to the frontend.
 - Never commit `.env` to GitHub.
-- Never expose the Supabase secret key to the frontend.
-- Use the publishable key for client-side operations and the secret key only for trusted backend operations.
-- Keep `.env.example` populated with placeholders if you add one.
+- Use the Supabase publishable key for client-side authentication operations.
+- Keep the secret key restricted to trusted backend operations.
 
 ---
 
-## 4. Supabase Configuration
-
-Supabase is responsible for:
-
-- User authentication.
-- Password storage and verification.
-- Access and refresh token management.
-- Email verification.
-- Password recovery.
-- Authentication sessions.
-- PostgreSQL database operations.
-
-Two Supabase clients are configured:
-
-1. `supabase`: Uses the publishable key for regular authentication operations.
-2. `supabaseAdmin`: Uses the secret key for privileged administrative operations.
-
-User-scoped database operations use the authenticated user's access token so that Row Level Security (RLS) policies remain effective.
-
-### Email Configuration
-
-Resend is configured as the SMTP provider for Supabase.
-
-Configuration:
-
-- SMTP host: `smtp.resend.com`
-- SMTP port: `465`
-- SMTP username: `resend`
-- SMTP password: Resend API key
-
-Email verification and password recovery emails are delivered through this configuration.
-
----
-
-## 5. Database Structure
-
-### Profiles Table
-
-Table: `public.profiles`
-
-| Column | Type | Constraint |
-|---|---|---|
-| id | UUID | Primary key, foreign key to `auth.users.id` |
-| full_name | VARCHAR | NOT NULL |
-| college_name | VARCHAR | NOT NULL |
-| created_at | TIMESTAMPTZ | NOT NULL, default `now()` |
-| phone | TEXT | Nullable |
-
-The `id` column references `auth.users(id)` with `ON DELETE CASCADE`.
-
-### Row Level Security
-
-RLS is enabled on the `profiles` table.
-
-Configured policies:
-
-1. Users can view their own profile.
-2. Users can insert their own profile.
-
-Both policies use:
-
-```sql
-auth.uid() = id
-```
-
-Required table privileges:
-
-```sql
-GRANT SELECT, INSERT
-ON TABLE public.profiles
-TO authenticated;
-```
-
-Profile creation currently happens during login if a profile does not already exist.
-
----
-
-## 6. Authentication APIs
-
-Base URL:
-
-```text
-http://localhost:5000/api/auth
-```
-
-### 6.1 Register
-
-**Endpoint:** `POST /register`
-
-Registers a new participant using Supabase Auth.
-
-Request:
-
-```json
-{
-  "email": "user@example.com",
-  "password": "SecurePassword123",
-  "fullName": "Participant Name",
-  "collegeName": "College Name"
-}
-```
-
-Features:
-- Validates registration data using Zod.
-- Creates a Supabase Auth user.
-- Stores full name and college name in user metadata.
-- Sends an email verification link.
-- Requires email verification before normal password login.
-
-### 6.2 Login
-
-**Endpoint:** `POST /login`
-
-Authenticates a registered participant.
-
-Request:
-
-```json
-{
-  "email": "user@example.com",
-  "password": "SecurePassword123"
-}
-```
-
-Features:
-- Authenticates using Supabase `signInWithPassword`.
-- Returns access and refresh tokens.
-- Retrieves the user's profile.
-- Creates a profile if one does not exist.
-- Returns user and profile information.
-
-### 6.3 Get Current User
-
-**Endpoint:** `GET /me`
-
-Protected endpoint.
-
-Header:
-
-```http
-Authorization: Bearer ACCESS_TOKEN
-```
-
-Returns information about the authenticated user.
-
-### 6.4 Refresh Session
-
-**Endpoint:** `POST /refresh`
-
-Request:
-
-```json
-{
-  "refreshToken": "REFRESH_TOKEN"
-}
-```
-
-Features:
-- Refreshes the Supabase authentication session.
-- Returns a new access token and refresh token.
-- The frontend must replace its old tokens with the newly returned tokens.
-
-### 6.5 Logout
-
-**Endpoint:** `POST /logout`
-
-Protected endpoint.
-
-Header:
-
-```http
-Authorization: Bearer ACCESS_TOKEN
-```
-
-Features:
-- Uses Supabase Admin Auth sign-out functionality.
-- Revokes the current session using the configured local scope.
-- The frontend must discard its locally stored access and refresh tokens.
-
-### 6.6 Forgot Password
-
-**Endpoint:** `POST /forgot-password`
-
-Request:
-
-```json
-{
-  "email": "user@example.com"
-}
-```
-
-Features:
-- Requests a password recovery email through Supabase.
-- Sends the recovery link through Resend SMTP.
-- Uses a generic response to avoid revealing whether an email address has a registered account.
-
-### 6.7 Reset Password
-
-**Endpoint:** `POST /reset-password`
-
-Request:
-
-```json
-{
-  "tokenHash": "RECOVERY_TOKEN_HASH",
-  "newPassword": "NewSecurePassword123"
-}
-```
-
-Features:
-- Accepts a recovery token hash.
-- Verifies the token using Supabase `auth.verifyOtp()`.
-- Explicitly uses `type: "recovery"`.
-- Establishes the verified recovery session.
-- Updates the password using Supabase `auth.updateUser()`.
-
-The endpoint does not rely on the normal authentication middleware. Recovery authorization is performed through the recovery-specific token verification.
-
-The frontend recovery page must extract `token_hash` from the recovery URL and send it as `tokenHash` to this endpoint.
-
-### 6.8 Resend Verification Email
-
-**Endpoint:** `POST /resend-verification`
-
-Request:
-
-```json
-{
-  "email": "user@example.com"
-}
-```
-
-Features:
-- Uses Supabase `auth.resend()`.
-- Resends signup confirmation emails.
-- Uses a generic response to reduce account enumeration.
-- Sends emails through the configured SMTP provider.
-
----
-
-## 7. Authentication Middleware
-
-File:
-
-```text
-src/middleware/auth.middleware.js
-```
-
-The `authenticateUser` middleware:
-
-1. Extracts the Bearer token from the Authorization header.
-2. Validates the access token using Supabase `auth.getUser()`.
-3. Attaches the authenticated user to `req.user`.
-4. Attaches the access token to `req.accessToken`.
-5. Passes control to the next middleware or controller.
-
-Protected endpoints currently include:
-
-- `GET /api/auth/me`
-- `POST /api/auth/logout`
-
-The password-reset endpoint is intentionally public at the Express middleware level because it uses recovery-specific token verification instead.
-
----
-
-## 8. API Route Summary
-
-Base path: `/api/auth`
-
-| Method | Endpoint | Authentication | Purpose |
-|---|---|---|---|
-| POST | `/register` | Public | Register participant |
-| POST | `/login` | Public | Login |
-| POST | `/refresh` | Public | Refresh session |
-| POST | `/forgot-password` | Public | Request password recovery |
-| POST | `/reset-password` | Recovery token | Reset password |
-| POST | `/resend-verification` | Public | Resend verification email |
-| GET | `/me` | Required | Get current user |
-| POST | `/logout` | Required | Logout |
-
----
-
-## 9. Running the Project Locally
-
-### Prerequisites
-
-- Node.js and npm
-- Supabase project
-- Resend account with configured SMTP
-- Environment variables configured
-
-### Installation
+## 4. Installation and Execution
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/Krishanu2006/Resurrection.Backend.git
-```
-
-Navigate into the project:
-
-```bash
-cd Resurrection.Backend
+git clone YOUR_REPOSITORY_URL
+cd Resurrection-Backend
 ```
 
 Install dependencies:
@@ -398,7 +95,7 @@ Install dependencies:
 npm install
 ```
 
-Create the `.env` file and configure the required variables.
+Configure environment variables in `.env`.
 
 Start the development server:
 
@@ -406,13 +103,19 @@ Start the development server:
 npm run dev
 ```
 
-The backend runs on:
+The backend runs at:
 
 ```text
 http://localhost:5000
 ```
 
-The root endpoint currently returns:
+Health endpoint:
+
+```http
+GET /api/health
+```
+
+Expected response:
 
 ```json
 {
@@ -423,80 +126,329 @@ The root endpoint currently returns:
 
 ---
 
-## 10. Security Considerations
+## 5. Authentication System
 
-The following security measures have been implemented:
+Authentication is implemented using Supabase Auth.
 
-- Supabase-managed password hashing and authentication.
-- Zod-based request validation.
-- Bearer-token authentication middleware.
-- Supabase Row Level Security for profile access.
-- Recovery-specific OTP verification before password updates.
-- Generic responses for password recovery and verification resend requests.
-- Environment variables for sensitive configuration.
-- Helmet for HTTP security headers.
-- No application-managed password hashing or JWT signing.
+The backend currently supports:
 
-Additional production hardening, including rate limiting, CORS restrictions, and structured error handling, should be reviewed before deployment.
+- Email/password registration.
+- Email/password login.
+- Authentication middleware.
+- Current-user retrieval.
+- Session refresh.
+- Logout.
+- Forgot password.
+- Password reset.
+- Resending email verification.
+- Google OAuth.
+- GitHub OAuth.
+- OAuth session validation.
+
+### 5.1 Email and Password Authentication
+
+Registration uses Supabase Auth's `signUp()` method.
+
+User information is stored in Supabase Auth metadata, including:
+
+- Full name
+- College name
+
+Email verification is required as part of the registration flow.
+
+Password login uses Supabase's `signInWithPassword()` method.
+
+### 5.2 Authentication Middleware
+
+The authentication middleware validates the Supabase access token and identifies the authenticated user.
+
+Protected routes use:
+
+```javascript
+authenticateUser
+```
+
+### 5.3 Session Management
+
+Implemented operations:
+
+- Refresh an existing session using its refresh token.
+- Logout the current session.
+- Retrieve the authenticated user's details.
+
+### 5.4 Password Recovery
+
+Implemented operations:
+
+- Request a password reset email.
+- Verify the recovery token.
+- Update the user's password.
+- Resend the signup verification email.
 
 ---
 
-## 11. Current Implementation Status
+## 6. Google and GitHub OAuth
+
+Both Google and GitHub OAuth providers have been configured in Supabase and successfully tested.
+
+### Architecture
+
+Supabase manages the OAuth authentication process. Express validates the resulting Supabase access token.
+
+Authentication flow:
+
+```text
+Frontend
+   |
+   v
+Supabase OAuth
+   |
+   v
+Google / GitHub
+   |
+   v
+Supabase Callback
+   |
+   v
+Frontend Callback
+   |
+   v
+Supabase Session
+   |
+   v
+Express Backend
+   |
+   v
+Access Token Validation
+   |
+   v
+Profile Retrieval / Creation
+```
+
+### OAuth Providers
+
+| Provider | Configuration | Testing |
+|---|---|---|
+| Google | Completed | Successful |
+| GitHub | Completed | Successful |
+
+### OAuth Session Endpoint
+
+```http
+POST /api/auth/oauth/session
+```
+
+Request body:
+
+```json
+{
+  "accessToken": "SUPABASE_ACCESS_TOKEN"
+}
+```
+
+The backend:
+
+1. Creates a user-scoped Supabase client.
+2. Validates the access token using `auth.getUser()`.
+3. Retrieves the authenticated user.
+4. Retrieves or creates the participant profile.
+5. Returns profile-completion information.
+
+Example response structure:
+
+```json
+{
+  "success": true,
+  "message": "OAuth authentication successful.",
+  "data": {
+    "user": {},
+    "profile": null,
+    "profileCompletionRequired": true
+  }
+}
+```
+
+The response depends on the user's actual profile state.
+
+### OAuth Testing Without Frontend Integration
+
+A temporary test server is available at:
+
+```text
+test/github-oauth.js
+```
+
+Run it using:
+
+```bash
+node test/github-oauth.js
+```
+
+It starts a temporary server on port `5001`.
+
+Open:
+
+```text
+http://localhost:5001/login
+```
+
+The script initiates OAuth, handles the callback, exchanges the authorization code for a Supabase session, and sends the access token to the Express backend.
+
+The provider can be changed between `github` and `google` in the test script.
+
+**Note:** This is a development-only testing utility, not production OAuth callback infrastructure.
+
+---
+
+## 7. Participant Profile Management
+
+The `profiles` table exists in Supabase PostgreSQL.
+
+Current known columns:
+
+| Column | Description |
+|---|---|
+| `id` | UUID referencing `auth.users(id)` |
+| `full_name` | Participant's full name |
+| `college_name` | Participant's college |
+| `phone` | Participant's phone number |
+| `created_at` | Profile creation timestamp |
+
+The profile ID references the Supabase Auth user ID.
+
+### Profile Retrieval and Creation
+
+The reusable service function is:
+
+```javascript
+getOrCreateUserProfile(user, accessToken)
+```
+
+Its responsibilities:
+
+1. Check whether the participant profile exists.
+2. Retrieve an existing profile if available.
+3. Check whether mandatory profile fields are complete.
+4. Create a profile when all required information is available.
+5. Return the profile-completion status.
+
+### Mandatory Profile Information
+
+The intended participant profile requires:
+
+- Full name
+- College name
+- Phone number
+
+Phone OTP verification is a separate requirement. Merely having a phone number stored does not establish that it has been verified.
+
+The backend currently returns:
+
+```json
+{
+  "profileCompletionRequired": true
+}
+```
+
+when mandatory profile information is missing.
+
+A dedicated profile completion and phone verification workflow is still pending.
+
+---
+
+## 8. API Endpoints
+
+Base URL:
+
+```text
+http://localhost:5000/api
+```
+
+### Authentication Routes
+
+Base path:
+
+```text
+/api/auth
+```
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/register` | Register a participant |
+| POST | `/login` | Email/password login |
+| POST | `/refresh` | Refresh authentication session |
+| POST | `/logout` | Logout current session |
+| GET | `/me` | Retrieve current authenticated user |
+| POST | `/forgot-password` | Request password reset |
+| POST | `/reset-password` | Update password using recovery token |
+| POST | `/resend-verification` | Resend email verification |
+| POST | `/oauth/session` | Validate Google/GitHub OAuth session |
+
+Authentication middleware is applied to protected routes such as `/me` and `/logout`.
+
+---
+
+## 9. Supabase Configuration
+
+The backend uses two Supabase clients.
+
+### Regular Supabase Client
+
+Used for normal authentication operations.
+
+### Admin Supabase Client
+
+Used for trusted administrative operations.
+
+Both clients are configured with:
+
+```javascript
+auth: {
+  autoRefreshToken: false,
+  persistSession: false,
+  detectSessionInUrl: false
+}
+```
+
+User-specific database operations use a separate Supabase client with the user's access token in the Authorization header.
+
+This allows Supabase Row Level Security policies to apply to the authenticated user.
+
+### Database Security
+
+The `profiles` table uses Row Level Security.
+
+The intended access policy allows participants to access their own profile using their authenticated user ID.
+
+---
+
+## 10. Event Registration Requirements
+
+The backend is being developed for three event categories:
+
+| Event | Team Size |
+|---|---:|
+| Build Hackathon | 4 |
+| HackBox | 2 |
+| Competitive Programming (CP) | Individual |
+
+Planned registration and team-management functionality includes:
+
+- Participant registration.
+- Team creation.
+- Team leader invitations.
+- Invitation codes.
+- Invitation acceptance.
+- One-week team/registration lock.
+- Secure Browser (SEB) access restrictions.
+
+These event-management features are part of the project scope; they should not be considered implemented merely because they are documented here.
+
+---
+
+## 11. Current Development Status
 
 ### Completed
 
-- [x] Project initialization
-- [x] Express server setup
-- [x] Supabase client configuration
-- [x] Environment variable configuration
-- [x] Registration with email verification
-- [x] Login
-- [x] Profile creation during login
-- [x] Authentication middleware
-- [x] Get current user
-- [x] Refresh session
-- [x] Logout
-- [x] Forgot password
-- [x] Recovery-specific password reset
-- [x] Resend verification email
-- [x] Resend SMTP integration
-- [x] Basic API testing
-- [x] Git initialization and local commits
-- [x] GitHub remote configuration
-
-### Pending
-
-- [ ] Complete GitHub push and verify remote synchronization
-- [ ] Google OAuth authentication
-- [ ] GitHub OAuth authentication
-- [ ] Multiple identity-provider linking
-- [ ] Frontend OAuth callback integration
-- [ ] Production security hardening
-
----
-
-## 12. Next Development Phase
-
-The next phase will focus exclusively on authentication provider integration.
-
-Recommended order:
-
-1. Configure Google OAuth in Supabase.
-2. Implement Google OAuth initiation and callback handling.
-3. Configure GitHub OAuth in Supabase.
-4. Implement GitHub OAuth initiation and callback handling.
-5. Implement identity-provider linking.
-6. Test account linking, duplicate identities, and unlinking safeguards.
-
-After authentication is complete, development can proceed to:
-
-- Participant profile management.
-- Team creation and joining.
-- Team invitation codes and invitation acceptance.
-- Registration for Build Hackathon, HackBox, and CP.
-- One-week registration lock.
-- SEB access restrictions based on event type and team leadership.
-
----
-
-**Project principle:** Supabase remains the central authentication and database platform. The Express backend handles application-specific business logic, validation, protected API operations, and integration with Supabase.
+- [x] Express server setup.
+-
