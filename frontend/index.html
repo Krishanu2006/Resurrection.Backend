@@ -115,6 +115,9 @@
             <div class="field">
               <div class="label-row">
                 <label for="password">Password</label>
+                <button type="button" class="text-button forgot-inline" id="forgot-password-link">
+                  Forgot password?
+                </button>
                 <span class="password-hint" id="password-hint" hidden>At least 8 characters</span>
               </div>
               <div class="password-input">
@@ -156,10 +159,12 @@
                 GitHub
               </button>
             </div>
+            <p class="oauth-note">
+              Google and GitHub use provider sign-in. Email verification applies to email/password accounts.
+            </p>
           </div>
 
           <div class="auth-actions" id="auth-actions">
-            <button type="button" class="text-button" id="forgot-password-link">Forgot password?</button>
             <button type="button" class="text-button" id="resend-verification-link">Resend verification email</button>
           </div>
 

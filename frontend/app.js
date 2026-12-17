@@ -7,6 +7,7 @@ const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const passwordToggle = document.querySelector("#password-toggle");
 const passwordHint = document.querySelector("#password-hint");
+const forgotPasswordLink = document.querySelector("#forgot-password-link");
 const submitButton = document.querySelector("#submit-button");
 const submitLabel = document.querySelector("#submit-label");
 const buttonArrow = document.querySelector(".button-arrow");
@@ -70,6 +71,7 @@ function setMode(nextMode) {
   passwordInput.minLength = isSignup ? 8 : 1;
   passwordInput.autocomplete = isSignup ? "new-password" : "current-password";
   passwordHint.hidden = !isSignup;
+  forgotPasswordLink.hidden = isSignup;
   submitLabel.textContent = isSignup ? "Create account" : "Log in";
   formTitle.textContent = isSignup ? "Your story starts here." : "Good to have you back.";
   formSubtitle.textContent = isSignup
