@@ -1,7 +1,5 @@
 # Resurraction Backend
 
-hello from titshit
-
 Backend service for the **Resurraction** event management platform, built using Node.js, Express.js, and Supabase.
 
 The backend follows a modular MVC architecture, with Supabase handling authentication and database operations, while Express manages application-level business logic and API endpoints.
