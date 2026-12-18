@@ -5,8 +5,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   resendVerificationSchema,
-  oauthUrlSchema,
-  profileSchema
+  oauthUrlSchema
 } from "./auth.validation.js";
 import {
   registerUser,
@@ -18,8 +17,7 @@ import {
   resendVerificationEmail,
   authenticateOAuthUser,
   createOAuthUrl,
-  updateUserPasswordWithSession,
-  updateUserProfile
+  updateUserPasswordWithSession
 } from "./auth.service.js";
 
 const getEmailDeliveryFailure = (error) => {
@@ -153,9 +151,7 @@ export const login = async (req, res) => {
           accessToken: result.session.access_token,
           refreshToken: result.session.refresh_token,
           expiresAt: result.session.expires_at
-        },
-        profile: result.profile,
-        profileCompletionRequired: result.profileCompletionRequired
+        }
       }
     });
 
@@ -202,46 +198,6 @@ export const getCurrentUser = async (req, res) => {
       }
     }
   });
-};
-
-export const saveProfile = async (req, res) => {
-  const validation = profileSchema.safeParse(req.body);
-
-  if (!validation.success) {
-    return res.status(400).json({
-      success: false,
-      message: "Validation failed",
-      errors: validation.error.issues.map((issue) => ({
-        field: issue.path.join("."),
-        message: issue.message
-      }))
-    });
-  }
-
-  try {
-    const profile = await updateUserProfile(
-      req.user,
-      req.accessToken,
-      validation.data
-    );
-
-    return res.status(200).json({
-      success: true,
-      message: "Profile saved successfully.",
-      data: { profile }
-    });
-  } catch (error) {
-    console.error("Profile save error:", {
-      message: error.message,
-      code: error.code,
-      status: error.status
-    });
-
-    return res.status(500).json({
-      success: false,
-      message: "Unable to save the profile. Check the profiles table and its row-level security policy."
-    });
-  }
 };
 
 

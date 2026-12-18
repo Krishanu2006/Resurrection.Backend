@@ -4,7 +4,6 @@ import {
   register,
   login,
   getCurrentUser,
-  saveProfile,
   refreshSession,
   logout,
   forgotPassword,
@@ -28,7 +27,6 @@ router.post("/oauth/session", oauthSession);
 
 // Protected routes
 router.get("/me", authenticateUser, getCurrentUser);
-router.put("/profile", authenticateUser, saveProfile);
 router.post("/logout", authenticateUser, logout);
 router.post("/reset-password", resetPassword);
 

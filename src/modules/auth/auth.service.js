@@ -58,109 +58,6 @@ const createUserClient = (accessToken) => {
   );
 };
 
-// --------------------------------------------------
-// GET OR CREATE USER PROFILE
-// --------------------------------------------------
-
-export const getOrCreateUserProfile = async (user, accessToken) => {
-  const userSupabase = createUserClient(accessToken);
-
-  // 1. Check whether the profile already exists.
-  const { data: existingProfile, error: profileError } =
-    await userSupabase
-      .from("profiles")
-      .select("*")
-      .eq("id", user.id)
-      .maybeSingle();
-
-  if (profileError) {
-    throw profileError;
-  }
-
-  // 2. If profile exists, check completion status.
-  if (existingProfile) {
-    const profileCompletionRequired =
-      !existingProfile.full_name?.trim() ||
-      !existingProfile.college_name?.trim() ||
-      !existingProfile.phone?.trim();
-
-    return {
-      profile: existingProfile,
-      profileCompletionRequired
-    };
-  }
-
-  // 3. Retrieve available information from Auth metadata.
-  const fullName =
-    user.user_metadata?.full_name ||
-    user.user_metadata?.name;
-
-  const collegeName = user.user_metadata?.college_name;
-  const phone = user.user_metadata?.phone;
-
-  // 4. Check whether all mandatory fields are available.
-  if (
-    !fullName?.trim() ||
-    !collegeName?.trim() ||
-    !phone?.trim()
-  ) {
-    return {
-      profile: null,
-      profileCompletionRequired: true
-    };
-  }
-
-  // 5. Create the participant profile.
-  const { data: newProfile, error: insertError } =
-    await userSupabase
-      .from("profiles")
-      .insert({
-        id: user.id,
-        full_name: fullName.trim(),
-        college_name: collegeName.trim(),
-        phone: phone.trim()
-      })
-      .select()
-      .single();
-
-  if (insertError) {
-    throw insertError;
-  }
-
-  return {
-    profile: newProfile,
-    profileCompletionRequired: false
-  };
-};
-
-export const updateUserProfile = async (
-  user,
-  accessToken,
-  { fullName, collegeName, phone }
-) => {
-  const userSupabase = createUserClient(accessToken);
-  const { data, error } = await userSupabase
-    .from("profiles")
-    .upsert(
-      {
-        id: user.id,
-        full_name: fullName.trim(),
-        college_name: collegeName.trim(),
-        phone: phone.trim()
-      },
-      { onConflict: "id" }
-    )
-    .select()
-    .single();
-
-  if (error) {
-    throw error;
-  }
-
-  return data;
-};
-
-
 export const authenticateOAuthUser = async (accessToken) => {
   // 1. Create a user-scoped Supabase client.
   const userSupabase = createUserClient(accessToken);
@@ -176,20 +73,8 @@ export const authenticateOAuthUser = async (accessToken) => {
     throw new Error("Invalid or expired authentication session.");
   }
 
-  const user = data.user;
-
-  // 3. Retrieve or create the participant profile.
-  const profileResult = await getOrCreateUserProfile(
-    user,
-    accessToken
-  );
-
-  // 4. Return authentication details.
   return {
-    user,
-    profile: profileResult.profile,
-    profileCompletionRequired:
-      profileResult.profileCompletionRequired
+    user: data.user
   };
 };
 
@@ -229,17 +114,9 @@ export const loginUser = async ({ email, password }) => {
 
   const { user, session } = data;
 
-  const profileResult = await getOrCreateUserProfile(
-    user,
-    session.access_token
-  );
-
   return {
     user,
-    session,
-    profile: profileResult.profile,
-    profileCompletionRequired:
-      profileResult.profileCompletionRequired
+    session
   };
 };
 

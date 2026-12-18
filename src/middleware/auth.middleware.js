@@ -1,5 +1,5 @@
 
-import { supabase } from "../config/supabase.js";
+import { supabase, supabaseAdmin } from "../config/supabase.js";
 
 export const authenticateUser = async (req, res, next) => {
   try {
@@ -48,4 +48,50 @@ export const authenticateUser = async (req, res, next) => {
       message: "Unable to verify authentication."
     });
   }
+};
+
+/**
+ * Loads the application user row linked to req.user.id (auth_id).
+ */
+export const attachAppUser = async (req, res, next) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("users")
+      .select("*")
+      .eq("auth_id", req.user.id)
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    if (!data) {
+      return res.status(403).json({
+        success: false,
+        message: "User profile not created. Please complete registration via POST /api/users."
+      });
+    }
+
+    req.appUser = data;
+    next();
+  } catch (error) {
+    console.error("attachAppUser error:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load user profile."
+    });
+  }
+};
+
+/**
+ * Ensures the application user is validated (or admin).
+ */
+export const requireValidatedUser = (req, res, next) => {
+  if (!req.appUser || req.appUser.utype === "unvalidated") {
+    return res.status(403).json({
+      success: false,
+      message: "Account must be validated to perform this action."
+    });
+  }
+  next();
 };
