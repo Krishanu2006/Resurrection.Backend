@@ -1,4 +1,4 @@
-This project is directly connected to a real SUPABASE server and needs to be tested with strict limitations and restrictions.
+This project is directly connected to a real SUPABASE server and needs to be tested with strict limitations and restrictions.The current project is strictly an Express backend application and no change must affect this rule.
 
 ADHERE TO THE RULES BELOW STRICTLY WITHOUT FAIL :
 
