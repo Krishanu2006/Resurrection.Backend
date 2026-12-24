@@ -87,18 +87,22 @@ export const register = async (req, res) => {
     }
 
     const result = await registerUser(validation.data);
-
-    const emailConfirmationRequired = !result.session;
+    if (result.session) {
+      setAuthCookies(res, result.session);
+    }
 
     return res.status(201).json({
       success: true,
-      message: emailConfirmationRequired
-        ? "Registration request received. Please verify your email."
-        : "Account created. You can now log in.",
+      message: result.session
+        ? "Account created and signed in."
+        : "If you already have an account, use Forgot password or sign in with Google/GitHub.",
       data: {
-        userId: result.user?.id ?? null,
-        email: result.user?.email ?? null,
-        emailConfirmationRequired
+        user: result.session && result.user
+          ? {
+              id: result.user.id,
+              email: result.user.email
+            }
+          : null
       }
     });
 

@@ -1,0 +1,11 @@
+# Documentation
+
+## Auth registration and reset flow — 2026-12-24
+
+- Supabase Auth's project-wide **Confirm email** setting was disabled in the authenticated dashboard at the user's explicit request. This removes the email-confirmation gate for new email/password signups; it also means signup no longer proves control of the supplied mailbox.
+- When signup returns a Supabase session, `/api/auth/register` now sets the same HttpOnly auth cookies as login and returns the signed-in user. The frontend routes that session to `/dashboard` rather than dropping it at the login screen.
+- When signup returns no session (including an existing-account response), the API/frontend use neutral guidance to avoid exposing account existence. The login page exposes only **Forgot password?**; resend-confirmation UI was removed.
+- Password reset remains email-based and redirects to `${FRONTEND_URL}/auth/reset-password`. The user confirmed receipt of the reset email; completing the password update and login remains a user-operated step.
+- The participant dashboard's pending-profile notice now describes profile validation, not email confirmation.
+
+No Supabase tables, functions, or schema were changed in this phase.

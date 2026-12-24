@@ -1,0 +1,46 @@
+# Testing
+
+## Auth registration and password reset — 2026-12-24
+
+### Changes under test
+
+- Supabase project email confirmation disabled at the user's request.
+- Registration now persists a Supabase signup session in the standard HttpOnly cookies and returns the user to the frontend.
+- Login UI now offers **Forgot password?** without the resend-confirmation action.
+
+### Results
+
+- Supabase dashboard setting: **Confirm email** is off; save completed successfully.
+- Existing account check after the duplicate signup attempt: one matching auth account, provider `google`; no duplicate account/identity was created.
+- Manual login with the supplied password: HTTP 401 `invalid_credentials`; the account was already email-confirmed, so this was not a confirmation failure.
+- Password reset request from localhost: accepted by the application; user reports the email arrived in Gmail. The user must open the link and set a password; the password itself is not collected here.
+- `npm run build` in the frontend: passed (TypeScript build and Vite production bundle).
+- Target backend suite: 17/17 passed, including mocked registration-session cookie coverage.
+- `npm run cf:deploy:dry-run`: passed.
+- A repository-root recursive `node --test` also discovered tests under unrelated `optimization-compare`; those tests could not load its missing `express`/`zod` dependencies. Running only this backend project's tests passed.
+
+### Route results — Auth flow v2026-12-24.1
+
+#### `GET /api/health`
+
+- Local `http://localhost:5000/api/health`: 200, `success: true`.
+
+#### `POST /api/auth/register`
+
+- Local invalid-input smoke test (`{}`): 400 with validation errors for `fullName`, `email`, `password`, and `collegeName`.
+- Unit tests: session response sets both auth cookies and returns the user; no-session response sets no cookies and gives neutral guidance.
+- Earlier local-browser signup against the connected Supabase project returned the confirmation notice; read-only account verification showed no duplicate account.
+- Production endpoint smoke test for the changed response/session path remains pending deployment. No disposable production account was created.
+
+#### `POST /api/auth/login`
+
+- Local browser attempt using the supplied password: Supabase returned `invalid_credentials`; HTTP 401. The account is confirmed and Google-only, so use Google or complete the password reset.
+
+#### `POST /api/auth/forgot-password`
+
+- Local request was accepted and the user confirmed the reset email arrived in Gmail. The link's configured redirect is `${FRONTEND_URL}/auth/reset-password`; the actual password update/login remains user-operated.
+
+#### `POST /api/auth/oauth/url`
+
+- Local Google and GitHub URL generation both returned `redirect_to=http://localhost:3000/auth/callback`.
+- Provider authentication itself was not completed in this phase.
