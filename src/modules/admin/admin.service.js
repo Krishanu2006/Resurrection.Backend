@@ -29,7 +29,7 @@ const listAllAppUsers = async (client) => {
   for (let offset = 0; ; offset += ADMIN_PAGE_SIZE) {
     const { data, error } = await client
       .from("users")
-      .select("auth_id, name, mail, college")
+      .select("id, auth_id, name, mail, college, participant_id")
       .order("id", { ascending: true })
       .range(offset, offset + ADMIN_PAGE_SIZE - 1);
     if (error) throw error;
@@ -40,6 +40,23 @@ const listAllAppUsers = async (client) => {
     if (pageUsers.length < ADMIN_PAGE_SIZE) break;
   }
   return users;
+};
+
+const listAllTeamMemberships = async (client) => {
+  const memberships = [];
+  for (let offset = 0; ; offset += ADMIN_PAGE_SIZE) {
+    const { data, error } = await client
+      .from("teammembers")
+      .select("user_id, event, participant_event_id, registeredteams(registration_id)")
+      .order("user_id", { ascending: true })
+      .range(offset, offset + ADMIN_PAGE_SIZE - 1);
+    if (error) throw error;
+
+    if (!Array.isArray(data)) throw new Error("Supabase returned an invalid team membership page.");
+    memberships.push(...data);
+    if (data.length < ADMIN_PAGE_SIZE) break;
+  }
+  return memberships;
 };
 
 const registrationProvider = (user) => {
@@ -64,6 +81,17 @@ export const listAdminRegistrations = async (client = supabaseAdmin) => {
       .filter((user) => user.auth_id)
       .map((user) => [user.auth_id, user])
   );
+  const membershipEvents = await listAllTeamMemberships(client);
+  const eventsByUserId = new Map();
+  for (const membership of membershipEvents) {
+    const events = eventsByUserId.get(membership.user_id) || [];
+    events.push({
+      event: membership.event,
+      participantEventId: membership.participant_event_id,
+      teamRegistrationId: membership.registeredteams?.registration_id || ""
+    });
+    eventsByUserId.set(membership.user_id, events);
+  }
 
   return authUsers.map((user) => {
     const profile = profilesByAuthId.get(user.id);
@@ -72,6 +100,8 @@ export const listAdminRegistrations = async (client = supabaseAdmin) => {
       email: user.email || "",
       name: profile?.name || user.user_metadata?.full_name || user.user_metadata?.name || "",
       college: profile?.college || user.user_metadata?.college_name || "",
+      participantId: profile?.participant_id || "",
+      competitionIds: profile ? (eventsByUserId.get(profile.id) || []) : [],
       provider: registrationProvider(user),
       createdAt: user.created_at,
       emailConfirmedAt: user.email_confirmed_at || null
@@ -82,7 +112,7 @@ export const listAdminRegistrations = async (client = supabaseAdmin) => {
 export const listAdminTeams = async ({ limit, offset, q, event, status }) => {
   let query = supabaseAdmin
     .from("registeredteams")
-    .select("id, name, leader_id, event, status, members, teammembers(role, users(id, name, mail, phone, college))", { count: "exact" })
+    .select("id, registration_id, name, leader_id, event, status, members, teammembers(role, participant_event_id, users(id, name, mail, phone, college))", { count: "exact" })
     .order("id", { ascending: true })
     .range(offset, offset + limit - 1);
 
@@ -95,12 +125,17 @@ export const listAdminTeams = async ({ limit, offset, q, event, status }) => {
   return {
     teams: (data || []).map((team) => ({
       id: team.id,
+      registration_id: team.registration_id,
       name: team.name,
       leader_id: team.leader_id,
       event: team.event,
       status: team.status,
       members: team.members,
-      memberList: (team.teammembers || []).map(({ role, users }) => ({ role, ...(users || {}) }))
+      memberList: (team.teammembers || []).map(({ role, participant_event_id, users }) => ({
+        role,
+        participant_event_id,
+        ...(users || {})
+      }))
     })),
     total: count ?? 0
   };

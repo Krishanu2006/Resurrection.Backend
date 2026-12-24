@@ -42,7 +42,7 @@ export const searchTeams = async ({ q, event, status, limit, offset }) => {
 export const getMyTeams = async (userId) => {
   const { data, error } = await supabaseAdmin
     .from("teammembers")
-    .select("role, registeredteams(id, name, leader_id, event, status, members, invite_code, teammembers(role, users(id, name, college)))")
+    .select("role, registeredteams(id, registration_id, name, leader_id, event, status, members, invite_code, teammembers(role, participant_event_id, users(id, name, college)))")
     .eq("user_id", userId);
 
   if (error) throw error;
@@ -53,6 +53,7 @@ export const getMyTeams = async (userId) => {
       myRole: row.role,
       memberList: (team.teammembers || []).map((member) => ({
         role: member.role,
+        participant_event_id: member.participant_event_id,
         ...member.users
       }))
     };
@@ -62,7 +63,7 @@ export const getMyTeams = async (userId) => {
 export const getTeamById = async (teamId) => {
   const { data: team, error: teamError } = await supabaseAdmin
     .from("registeredteams")
-    .select("id, name, leader_id, event, status, members")
+    .select("id, registration_id, name, leader_id, event, status, members")
     .eq("id", teamId)
     .maybeSingle();
 
@@ -75,7 +76,7 @@ export const getTeamById = async (teamId) => {
 
   const { data: members, error: membersError } = await supabaseAdmin
     .from("teammembers")
-    .select("role, users(id, name, college)")
+    .select("role, participant_event_id, users(id, name, college)")
     .eq("team_id", teamId);
 
   if (membersError) throw membersError;
@@ -84,6 +85,7 @@ export const getTeamById = async (teamId) => {
     ...team,
     memberList: (members || []).map((m) => ({
       role: m.role,
+      participant_event_id: m.participant_event_id,
       ...m.users
     }))
   };

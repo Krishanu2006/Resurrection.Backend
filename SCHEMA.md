@@ -19,3 +19,12 @@
 - Updated the join-by-code, direct-add, and join-request RPCs to reject adding a third Hack Box member.
 - Mayday Protocol remains individual registration at one participant; Deep Space Debug remains 2–4 members.
 - Applied through the authenticated Supabase SQL Editor. The live constraint and all three RPC capacity guards were verified; no registration rows were edited.
+
+## Version 2026-12-24 — Participant and competition registration IDs
+
+- `public.users.participant_id` is a unique account-level ID using the first four letters of the participant name, `RES2K27`, and a sequence.
+- `public.registeredteams.registration_id` stores the unique competition/team registration code: `DSDRES2K27`, `HABRES2K27`, or `MDPRES2K27` plus a per-competition sequence.
+- `public.teammembers.participant_event_id` stores a unique participant ID per event membership, using that event's matching prefix. It is generated for team creation/joining and Mayday individual registration.
+- Database triggers allocate IDs atomically from PostgreSQL sequences; deleting a registration does not recycle its IDs.
+- The protected admin roster displays account IDs, participant/event IDs, and team registration IDs. User data and participant team membership are separate identifiers.
+- Applied through the authenticated Supabase SQL Editor. Verification returned all three ID columns and all three triggers, with zero invalid account IDs and zero missing team/event IDs.

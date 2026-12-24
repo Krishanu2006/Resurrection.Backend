@@ -30,10 +30,18 @@ test("admin registrations combine Supabase Auth accounts with application profil
     }
   ];
   const profiles = [{
+    id: 21,
     auth_id: "google-user-id",
     name: "Profile Name",
     mail: "google@example.com",
-    college: "Profile College"
+    college: "Profile College",
+    participant_id: "PROFRES2K27-00021"
+  }];
+  const memberships = [{
+    user_id: 21,
+    event: "dd",
+    participant_event_id: "DSDRES2K27-00003",
+    registeredteams: { registration_id: "DSDRES2K27-00001" }
   }];
   const client = {
     auth: {
@@ -42,11 +50,14 @@ test("admin registrations combine Supabase Auth accounts with application profil
       }
     },
     from: (table) => {
-      assert.equal(table, "users");
+      assert.ok(["users", "teammembers"].includes(table));
       return {
         select: () => ({
           order: () => ({
-            range: async () => ({ data: profiles, error: null })
+            range: async () => ({
+              data: table === "users" ? profiles : memberships,
+              error: null
+            })
           })
         })
       };
@@ -59,6 +70,12 @@ test("admin registrations combine Supabase Auth accounts with application profil
       email: "google@example.com",
       name: "Profile Name",
       college: "Profile College",
+      participantId: "PROFRES2K27-00021",
+      competitionIds: [{
+        event: "dd",
+        participantEventId: "DSDRES2K27-00003",
+        teamRegistrationId: "DSDRES2K27-00001"
+      }],
       provider: "Google",
       createdAt: "2026-12-24T10:00:00.000Z",
       emailConfirmedAt: "2026-12-24T10:01:00.000Z"
@@ -68,6 +85,8 @@ test("admin registrations combine Supabase Auth accounts with application profil
       email: "github@example.com",
       name: "GitHub Name",
       college: "",
+      participantId: "",
+      competitionIds: [],
       provider: "GitHub",
       createdAt: "2026-12-24T11:00:00.000Z",
       emailConfirmedAt: null
@@ -77,6 +96,8 @@ test("admin registrations combine Supabase Auth accounts with application profil
       email: "email@example.com",
       name: "",
       college: "",
+      participantId: "",
+      competitionIds: [],
       provider: "Email",
       createdAt: "2026-12-24T12:00:00.000Z",
       emailConfirmedAt: null
