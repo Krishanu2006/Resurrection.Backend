@@ -16,14 +16,15 @@
 - Manual login with the supplied password: HTTP 401 `invalid_credentials`; the account was already email-confirmed, so this was not a confirmation failure.
 - Password reset request from localhost: accepted by the application; user reports the email arrived in Gmail. The user must open the link and set a password; the password itself is not collected here.
 - `npm run build` in the frontend: passed (TypeScript build and Vite production bundle).
-- Target backend suite: 17/17 passed, including mocked registration-session cookie coverage.
+- Target backend suite: 18/18 passed, including mocked registration-session cookie and duplicate-signup response coverage.
 - `npm run cf:deploy:dry-run`: passed.
 - A repository-root recursive `node --test` also discovered tests under unrelated `optimization-compare`; those tests could not load its missing `express`/`zod` dependencies. Running only this backend project's tests passed.
 - Cloudflare Worker deployed as version `388e23e8-59e3-4eba-abe4-3910019dff71`.
+- Follow-up duplicate-signup fix deployed as Worker version `516b55dc-13a4-4398-91a3-7288a1e038c5`.
 - Cloudflare Pages deployed as `https://7a236870.resurrection-platform.pages.dev`.
 - After deployment, both `https://login.resurrection2k27.tech` and `https://dashboard.resurrection2k27.tech` served the new `index-Dv1bpFi_.js` and `ParticipantPortal-3aSM1a0H.js` bundle. The served participant chunk contains the Forgot password UI and no resend-verification UI.
 
-### Route results — Auth flow v2026-12-24.1
+### Route results — Auth flow v2026-12-24.2
 
 #### `GET /api/health`
 
@@ -35,10 +36,12 @@
 - Unit tests: session response sets both auth cookies and returns the user; no-session response sets no cookies and gives neutral guidance.
 - Earlier local-browser signup against the connected Supabase project returned the confirmation notice; read-only account verification showed no duplicate account.
 - Production invalid-input smoke test: 400. A successful new-account test was intentionally not performed to avoid creating a disposable user in production; the session path is covered by the backend unit test.
+- Supplied-account registration attempt: Supabase returned `user_already_exists` (422). No account was created. After the response fix, localhost and production both return HTTP 400 with neutral Forgot password/provider guidance rather than the backend-log message.
 
 #### `POST /api/auth/login`
 
 - Local browser attempt using the supplied password: Supabase returned `invalid_credentials`; HTTP 401. The account is confirmed and Google-only, so use Google or complete the password reset.
+- Repeated localhost manual-login attempt after disabling email confirmation still returned HTTP 401 `invalid_credentials`; disabling confirmation did not add a password identity to the existing Google account.
 
 #### `POST /api/auth/forgot-password`
 
