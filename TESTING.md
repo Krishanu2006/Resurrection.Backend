@@ -67,4 +67,6 @@
 - Confirmed the live constraint only allowed registered Deep Space Debug teams with 3 or 4 members; this caused the reported check-constraint error for a two-member team.
 - Applied the approved migration through the authenticated Supabase SQL Editor. Supabase reported `Success. No rows returned.`
 - Post-apply `pg_get_constraintdef` verification returned the live `check_team` definition, confirming registered Deep Space Debug allows 2, 3, or 4 members. Hack Box remains 2–3, Mayday Protocol remains one, and open-team capacity conditions are unchanged.
+- Backend team tests passed 10/10; the Worker dry-run passed and production Worker version `fc4f5ada-0d8d-47eb-927a-b37ac2a05db3` deployed. Production `/api/health` returned HTTP 200.
+- Cloudflare Pages production deployment for frontend commit `cba98e2` is active. Both custom domains returned HTTP 200 and served the updated participant portal and planetarium chunks, including the Deep Space Debug 2–4 team label.
 - No production team was finalized during this check.
