@@ -116,6 +116,14 @@ export const register = async (req, res) => {
       hint: error.hint
     });
 
+    if (error.code === "user_already_exists") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Registration could not be completed. If you already have an account, use Forgot password or sign in with Google/GitHub."
+      });
+    }
+
     const emailFailure = getEmailDeliveryFailure(error);
     if (emailFailure) {
       return res.status(emailFailure.status).json({

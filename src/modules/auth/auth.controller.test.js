@@ -12,14 +12,14 @@ const requestBody = {
   collegeName: "QA Institution"
 };
 
-const runRegisterWithSignupResult = async (signupResult) => {
+const runRegisterWithSignupResult = async (signupResponse) => {
   const previousUrl = env.supabaseUrl;
   const previousKey = env.supabasePublishableKey;
   env.supabaseUrl = "http://127.0.0.1:54321";
   env.supabasePublishableKey = "test-publishable-key";
   const auth = supabase.auth;
   const originalSignUp = auth.signUp;
-  auth.signUp = async () => ({ data: signupResult, error: null });
+  auth.signUp = async () => signupResponse;
   const cookies = [];
   const response = {
     statusCode: null,
@@ -49,12 +49,15 @@ const runRegisterWithSignupResult = async (signupResult) => {
 
 test("registration stores a returned Supabase session in auth cookies", async () => {
   const { response, cookies } = await runRegisterWithSignupResult({
-    user: { id: "user-1", email: requestBody.email },
-    session: {
-      access_token: "access-token",
-      refresh_token: "refresh-token",
-      expires_in: 3600
-    }
+    data: {
+      user: { id: "user-1", email: requestBody.email },
+      session: {
+        access_token: "access-token",
+        refresh_token: "refresh-token",
+        expires_in: 3600
+      }
+    },
+    error: null
   });
 
   assert.equal(response.statusCode, 201);
@@ -71,12 +74,31 @@ test("registration stores a returned Supabase session in auth cookies", async ()
 
 test("registration without a session gives neutral account guidance without setting cookies", async () => {
   const { response, cookies } = await runRegisterWithSignupResult({
-    user: { id: "user-2", email: requestBody.email },
-    session: null
+    data: {
+      user: { id: "user-2", email: requestBody.email },
+      session: null
+    },
+    error: null
   });
 
   assert.equal(response.statusCode, 201);
   assert.match(response.body.message, /If you already have an account/);
   assert.equal(response.body.data.user, null);
+  assert.deepEqual(cookies, []);
+});
+
+test("duplicate registration gives password recovery guidance without revealing account details", async () => {
+  const duplicateError = new Error("User already registered");
+  duplicateError.code = "user_already_exists";
+  duplicateError.status = 422;
+  const { response, cookies } = await runRegisterWithSignupResult({
+    data: { user: null, session: null },
+    error: duplicateError
+  });
+
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.success, false);
+  assert.match(response.body.message, /If you already have an account/);
+  assert.doesNotMatch(response.body.message, /already registered/i);
   assert.deepEqual(cookies, []);
 });
