@@ -7,6 +7,7 @@ import {
   listOpenTeamsQuerySchema,
   searchTeamsQuerySchema
 } from "./teams.validation.js";
+import { minimumMembersForEvent } from "./teams.service.js";
 
 test("join team invite code accepts a trimmed 32-character hexadecimal code", () => {
   const inviteCode = "A1B2C3D4E5F60718293A4B5C6D7E8F90";
@@ -35,4 +36,14 @@ test("Mayday individual registration uses its dedicated endpoint, not team creat
     createTeamSchema.safeParse({ name: "Ari", event: "mp" }).success,
     false
   );
+});
+
+test("Deep Space Debug team registration allows two members", () => {
+  assert.equal(minimumMembersForEvent("dd"), 2);
+});
+
+test("other event registration minimums remain unchanged", () => {
+  assert.equal(minimumMembersForEvent("hk"), 2);
+  assert.equal(minimumMembersForEvent("mp"), 1);
+  assert.equal(minimumMembersForEvent("unknown"), 3);
 });

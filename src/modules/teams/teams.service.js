@@ -1,5 +1,11 @@
 import { supabaseAdmin } from "../../config/supabase.js";
 
+export const minimumMembersForEvent = (event) => {
+  if (event === "hk") return 2;
+  if (event === "mp") return 1;
+  return event === "dd" ? 2 : 3;
+};
+
 export const listOpenTeams = async ({ event, limit, offset }) => {
   let query = supabaseAdmin
     .from("registeredteams")
@@ -172,7 +178,7 @@ export const registerTeamFinal = async (teamId, leaderId) => {
     throw err;
   }
 
-  const minimumMembers = existing.event === "hk" ? 2 : existing.event === "mp" ? 1 : 3;
+  const minimumMembers = minimumMembersForEvent(existing.event);
   if (existing.members < minimumMembers) {
     const eventName = existing.event === "hk" ? "Hack Box" : existing.event === "mp" ? "Mayday Protocol" : "Deep Space Debug";
     const memberLabel = existing.event === "mp" ? "participant" : "team members";

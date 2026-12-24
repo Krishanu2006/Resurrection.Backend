@@ -14,3 +14,10 @@
 - Frontend commit `dfca4fd` was pushed to `main` and deployed to Cloudflare Pages project `resurrection-platform`; both `login.resurrection2k27.tech` and `dashboard.resurrection2k27.tech` serve the new bundle.
 
 No Supabase tables, functions, or schema were changed in this phase.
+
+## Two-member Deep Space Debug teams — 2026-12-24
+
+- Deep Space Debug team finalization now accepts two joined members; the participant portal button and minimum-members message use the same threshold.
+- Backend finalization validation also uses a two-member minimum, preventing a UI-only success followed by an API rejection.
+- Hack Box remains at two members and Mayday Protocol remains individual registration at one participant.
+- No Supabase schema, RPC, or production data was changed.

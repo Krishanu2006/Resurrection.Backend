@@ -53,3 +53,11 @@
 - Local Google and GitHub URL generation both returned `redirect_to=http://localhost:3000/auth/callback`.
 - Production Google and GitHub URL generation both returned `redirect_to=https://login.resurrection2k27.tech/auth/callback`.
 - Provider authentication itself was not completed in this phase.
+
+## Two-member Deep Space Debug teams — 2026-12-24
+
+- `node --test src/modules/teams/teams.validation.test.js src/modules/teams/team-registration.email.test.js`: 10/10 passed, including Deep Space Debug at two members and unchanged Hack Box/Mayday minimums.
+- Frontend `npm run build`: passed TypeScript compilation and Vite production bundling.
+- Backend `npm run cf:deploy:dry-run`: passed.
+- No production registration request was sent: finalizing a live team changes its status and cannot be safely undone.
+- No database schema, RPC, or user/team data was changed.
