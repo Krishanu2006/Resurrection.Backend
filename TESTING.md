@@ -11,6 +11,7 @@
 ### Results
 
 - Supabase dashboard setting: **Confirm email** is off; save completed successfully.
+- Supabase URL Configuration now visibly lists `http://localhost:3000/auth/callback`, `http://localhost:3000/auth/reset-password`, and `https://login.resurrection2k27.tech/auth/reset-password`; the three prior entries were preserved.
 - Existing account check after the duplicate signup attempt: one matching auth account, provider `google`; no duplicate account/identity was created.
 - Manual login with the supplied password: HTTP 401 `invalid_credentials`; the account was already email-confirmed, so this was not a confirmation failure.
 - Password reset request from localhost: accepted by the application; user reports the email arrived in Gmail. The user must open the link and set a password; the password itself is not collected here.
