@@ -191,6 +191,8 @@ Executed full end-to-end suite against remote Supabase (`khzbsnqcyhuwnnfgunov`) 
 - Production callback and reset routes returned `200` and served the newly deployed bundle.
 
 ### Not Verified / Not Deployed
+- Read-only Supabase checks returned `200` for `users`, `registeredteams`, `teammembers`, and `teamrequest`; the exposed core RPC paths are present, while `rpc_register_mayday` is absent.
+- `supabase projects list` could not run because the CLI requires a human to authenticate with `supabase login`. No migration was applied. Authenticate with an account authorized for project `khzbsnqcyhuwnnfgunov`, and provide the database password via secure local configuration if the CLI requests it; otherwise run only the Mayday migration through the authenticated project SQL Editor.
 - No account-specific production `POST /api/auth/login` response was captured, so the state of the affected account (confirmed or unconfirmed) remains unknown. End-to-end login, resend-email delivery, password-reset email delivery, and OAuth callback token exchange need a dedicated QA account/mailbox.
 - The Mayday migration was not applied, and the authenticated `POST /api/teams/mayday/register` endpoint was not tested remotely. Do not claim Mayday registration works until the schema/RPC and endpoint are verified.
 - The API Worker was not deployed in this phase.

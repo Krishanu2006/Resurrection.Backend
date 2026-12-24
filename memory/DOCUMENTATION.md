@@ -207,4 +207,6 @@
 
 ### Remaining Validation
 - No Supabase migration or API Worker deployment was performed. The Mayday migration changes live table constraints and adds a service-role RPC, so it remains gated on explicit user validation and authenticated Supabase access.
+- Read-only Supabase REST metadata confirms `users`, `registeredteams`, `teammembers`, and `teamrequest` exist, the seven existing team/user RPCs are exposed, and `rpc_register_mayday` is absent.
+- Supabase CLI authentication is unavailable in this environment. The user must authenticate `supabase login` with a project-authorized account (and provide the DB password through secure local configuration if requested), or run the exact migration from an authenticated Supabase Dashboard SQL Editor session.
 - The account-specific production login response was not reproduced because no dedicated QA email/password account was available. Do not infer the account's confirmation state without its actual login response.
