@@ -18,6 +18,9 @@
 - Target backend suite: 17/17 passed, including mocked registration-session cookie coverage.
 - `npm run cf:deploy:dry-run`: passed.
 - A repository-root recursive `node --test` also discovered tests under unrelated `optimization-compare`; those tests could not load its missing `express`/`zod` dependencies. Running only this backend project's tests passed.
+- Cloudflare Worker deployed as version `388e23e8-59e3-4eba-abe4-3910019dff71`.
+- Cloudflare Pages deployed as `https://7a236870.resurrection-platform.pages.dev`.
+- After deployment, both `https://login.resurrection2k27.tech` and `https://dashboard.resurrection2k27.tech` served the new `index-Dv1bpFi_.js` and `ParticipantPortal-3aSM1a0H.js` bundle. The served participant chunk contains the Forgot password UI and no resend-verification UI.
 
 ### Route results — Auth flow v2026-12-24.1
 
@@ -30,7 +33,7 @@
 - Local invalid-input smoke test (`{}`): 400 with validation errors for `fullName`, `email`, `password`, and `collegeName`.
 - Unit tests: session response sets both auth cookies and returns the user; no-session response sets no cookies and gives neutral guidance.
 - Earlier local-browser signup against the connected Supabase project returned the confirmation notice; read-only account verification showed no duplicate account.
-- Production endpoint smoke test for the changed response/session path remains pending deployment. No disposable production account was created.
+- Production invalid-input smoke test: 400. A successful new-account test was intentionally not performed to avoid creating a disposable user in production; the session path is covered by the backend unit test.
 
 #### `POST /api/auth/login`
 
@@ -39,8 +42,10 @@
 #### `POST /api/auth/forgot-password`
 
 - Local request was accepted and the user confirmed the reset email arrived in Gmail. The link's configured redirect is `${FRONTEND_URL}/auth/reset-password`; the actual password update/login remains user-operated.
+- Production invalid-input smoke test: 400. No second email was sent during production endpoint checks.
 
 #### `POST /api/auth/oauth/url`
 
 - Local Google and GitHub URL generation both returned `redirect_to=http://localhost:3000/auth/callback`.
+- Production Google and GitHub URL generation both returned `redirect_to=https://login.resurrection2k27.tech/auth/callback`.
 - Provider authentication itself was not completed in this phase.

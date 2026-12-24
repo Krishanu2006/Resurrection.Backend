@@ -7,5 +7,7 @@
 - When signup returns no session (including an existing-account response), the API/frontend use neutral guidance to avoid exposing account existence. The login page exposes only **Forgot password?**; resend-confirmation UI was removed.
 - Password reset remains email-based and redirects to `${FRONTEND_URL}/auth/reset-password`. The user confirmed receipt of the reset email; completing the password update and login remains a user-operated step.
 - The participant dashboard's pending-profile notice now describes profile validation, not email confirmation.
+- Backend commit `424e796` was pushed to `main` and deployed to the Cloudflare Worker as version `388e23e8-59e3-4eba-abe4-3910019dff71`.
+- Frontend commit `dfca4fd` was pushed to `main` and deployed to Cloudflare Pages project `resurrection-platform`; both `login.resurrection2k27.tech` and `dashboard.resurrection2k27.tech` serve the new bundle.
 
 No Supabase tables, functions, or schema were changed in this phase.
