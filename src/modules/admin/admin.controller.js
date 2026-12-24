@@ -1,7 +1,7 @@
 import { env } from "../../config/env.js";
 import { handleDbError } from "../../utils/http.js";
 import { createAdminToken, isAdminAuthConfigured, matchesAdminCredentials } from "./admin.auth.js";
-import { listAdminTeams } from "./admin.service.js";
+import { listAdminRegistrations, listAdminTeams } from "./admin.service.js";
 import { adminLoginSchema, adminTeamsQuerySchema } from "./admin.validation.js";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -46,5 +46,14 @@ export const getAdminTeams = async (req, res) => {
     return res.status(200).json({ success: true, data });
   } catch (error) {
     return handleDbError(error, res, "Unable to load the admin team directory.");
+  }
+};
+
+export const getAdminRegistrations = async (_req, res) => {
+  try {
+    const registrations = await listAdminRegistrations();
+    return res.status(200).json({ success: true, data: { registrations } });
+  } catch (error) {
+    return handleDbError(error, res, "Unable to load admin account registrations.");
   }
 };

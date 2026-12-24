@@ -120,8 +120,8 @@ For local Worker development, use Wrangler's local secrets mechanism (such as
 
 Three event tracks are supported:
 
-- **`dd`** (Deep Space Debug): `open` (< 5 members), `registered` (3 or 4 members)
-- **`hk`** (Hack Box): `open` (< 4 members), `registered` (2 or 3 members)
+- **`dd`** (Deep Space Debug): `open` (< 4 members), `registered` (2–4 members)
+- **`hk`** (Hack Box): `open` (1–2 members), `registered` (1 or 2 members)
 - **`mp`** (Mayday Protocol): individual registration only; one verified participant per registration
 
 Tables (see `prompt/SCHEMA.md`):
@@ -369,7 +369,7 @@ curl -X POST http://localhost:5000/api/teams/1/register \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
-Final registration requires 2–3 members for HackBox (`hk`) or 3–4 members for Dead Space Debug (`dd`). Registration closes the team to new members.
+Final registration requires 1–2 members for Hack Box (`hk`) or 2–4 members for Deep Space Debug (`dd`). Registration closes the team to new members.
 
 #### `POST /api/teams/mayday/register` — Register an individual for Mayday Protocol (Validated)
 
@@ -455,4 +455,4 @@ curl -X DELETE http://localhost:5000/api/requests/1 \
 
 ## Admin console
 
-Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a random `ADMIN_TOKEN_SECRET` in the backend environment to enable the separate administrator console. Keep the password and signing secret out of frontend code and source control. Admin login is `POST /api/admin/login`; the protected `GET /api/admin/teams` route returns paginated team and member records for the admin dashboard.
+Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a random `ADMIN_TOKEN_SECRET` in the backend environment to enable the separate administrator console. Keep the password and signing secret out of frontend code and source control. Admin login is `POST /api/admin/login`; protected `GET /api/admin/teams` returns paginated team and member records, and `GET /api/admin/registrations` returns Supabase Auth accounts with linked application profile details for the admin dashboard.
