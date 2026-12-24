@@ -21,3 +21,11 @@ No Supabase tables, functions, or schema were changed in this phase.
 - Backend finalization validation also uses a two-member minimum, preventing a UI-only success followed by an API rejection.
 - Hack Box remains at two members and Mayday Protocol remains individual registration at one participant.
 - No Supabase schema, RPC, or production data was changed.
+
+## Deep Space Debug two-member registration constraint — 2026-12-24
+
+- The live `public.registeredteams.check_team` constraint rejected a registered Deep Space Debug team with two members, even after the UI and backend minimum were lowered.
+- Added migration `20261224130000_allow_two_member_deep_space_debug.sql` to permit registered Deep Space Debug teams with 2–4 members. Hack Box, Mayday Protocol, and open-team capacity rules remain unchanged.
+- Applied through the authenticated Supabase SQL Editor after explicit user approval; the migration changes the constraint and does not edit table rows.
+- Verified the live constraint with `pg_get_constraintdef`; registered Deep Space Debug members are now limited to 2, 3, or 4, with the Hack Box, Mayday Protocol, and open-team rules retained.
+- No production team was finalized as a test.

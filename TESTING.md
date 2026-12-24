@@ -61,3 +61,10 @@
 - Backend `npm run cf:deploy:dry-run`: passed.
 - No production registration request was sent: finalizing a live team changes its status and cannot be safely undone.
 - No database schema, RPC, or user/team data was changed.
+
+## Live `check_team` constraint migration — 2026-12-24
+
+- Confirmed the live constraint only allowed registered Deep Space Debug teams with 3 or 4 members; this caused the reported check-constraint error for a two-member team.
+- Applied the approved migration through the authenticated Supabase SQL Editor. Supabase reported `Success. No rows returned.`
+- Post-apply `pg_get_constraintdef` verification returned the live `check_team` definition, confirming registered Deep Space Debug allows 2, 3, or 4 members. Hack Box remains 2–3, Mayday Protocol remains one, and open-team capacity conditions are unchanged.
+- No production team was finalized during this check.
