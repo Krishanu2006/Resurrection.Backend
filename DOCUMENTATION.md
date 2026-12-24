@@ -20,7 +20,7 @@ No Supabase tables, functions, or schema were changed in this phase.
 - Deep Space Debug team finalization now accepts two joined members; the participant portal button and minimum-members message use the same threshold.
 - Backend finalization validation also uses a two-member minimum, preventing a UI-only success followed by an API rejection.
 - Hack Box remains at two members and Mayday Protocol remains individual registration at one participant.
-- No Supabase schema, RPC, or production data was changed.
+- The application-code change did not alter Supabase schema, RPCs, or production data; the separately approved constraint migration is recorded below.
 
 ## Deep Space Debug two-member registration constraint — 2026-12-24
 

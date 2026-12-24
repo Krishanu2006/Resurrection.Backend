@@ -60,7 +60,7 @@
 - Frontend `npm run build`: passed TypeScript compilation and Vite production bundling.
 - Backend `npm run cf:deploy:dry-run`: passed.
 - No production registration request was sent: finalizing a live team changes its status and cannot be safely undone.
-- No database schema, RPC, or user/team data was changed.
+- The database constraint was updated separately, as recorded below; no registration rows were edited by the migration.
 
 ## Live `check_team` constraint migration — 2026-12-24
 
