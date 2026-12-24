@@ -78,4 +78,6 @@
 - Post-apply `pg_get_constraintdef` confirmed Hack Box registered/open sizes are limited to 1 or 2, while Deep Space Debug remains 2–4 and Mayday Protocol remains one.
 - A read-only check of `rpc_join_team_by_code`, `rpc_add_team_member`, and `rpc_join_team_from_request` confirmed each rejects adding a Hack Box member once the team has two.
 - Backend team tests: 10/10 passed, including Hack Box's one-member minimum. Frontend production build and Worker dry-run passed.
+- Worker version `779a9ff4-b4d3-4190-8480-762ea8cf90db` deployed; production `/api/health` returned HTTP 200.
+- Cloudflare Pages production deployment for commit `410d22b` is active. Both app domains return HTTP 200 and serve the participant bundle with a one-member Hack Box minimum and the 1–2 team label.
 - No production registration rows were created, finalized, or edited.
