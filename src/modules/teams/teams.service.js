@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "../../config/supabase.js";
 
 export const minimumMembersForEvent = (event) => {
-  if (event === "hk") return 2;
+  if (event === "hk") return 1;
   if (event === "mp") return 1;
   return event === "dd" ? 2 : 3;
 };

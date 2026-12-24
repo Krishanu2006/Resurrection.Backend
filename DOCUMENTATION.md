@@ -19,13 +19,20 @@ No Supabase tables, functions, or schema were changed in this phase.
 
 - Deep Space Debug team finalization now accepts two joined members; the participant portal button and minimum-members message use the same threshold.
 - Backend finalization validation also uses a two-member minimum, preventing a UI-only success followed by an API rejection.
-- Hack Box remains at two members and Mayday Protocol remains individual registration at one participant.
+- Hack Box can be finalized with one or two members; Mayday Protocol remains individual registration at one participant.
 - The application-code change did not alter Supabase schema, RPCs, or production data; the separately approved constraint migration is recorded below.
 
 ## Deep Space Debug two-member registration constraint — 2026-12-24
 
 - The live `public.registeredteams.check_team` constraint rejected a registered Deep Space Debug team with two members, even after the UI and backend minimum were lowered.
-- Added migration `20261224130000_allow_two_member_deep_space_debug.sql` to permit registered Deep Space Debug teams with 2–4 members. Hack Box, Mayday Protocol, and open-team capacity rules remain unchanged.
+- Added migration `20261224130000_allow_two_member_deep_space_debug.sql` to permit registered Deep Space Debug teams with 2–4 members. That migration left Hack Box, Mayday Protocol, and open-team capacity rules unchanged.
 - Applied through the authenticated Supabase SQL Editor after explicit user approval; the migration changes the constraint and does not edit table rows.
 - Verified the live constraint with `pg_get_constraintdef`; registered Deep Space Debug members are now limited to 2, 3, or 4, with the Hack Box, Mayday Protocol, and open-team rules retained.
 - No production team was finalized as a test.
+
+## Hack Box team size — 2026-12-24
+
+- The participant portal already described Hack Box as a team of 1–2, but its finalization controls and backend required two members.
+- Updated frontend and backend finalization validation to allow a solo Hack Box team.
+- Added migration `20261224171100_allow_solo_hack_box_teams.sql` to allow Hack Box teams of 1–2 members and reject a third member through the database RPCs.
+- The authenticated Supabase SQL Editor applied the migration after a read-only check found no existing Hack Box team rows. The live constraint and capacity guards were verified; no user or team rows were changed.

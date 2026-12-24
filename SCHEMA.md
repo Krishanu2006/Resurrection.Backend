@@ -9,7 +9,13 @@
 
 ## Version 2026-12-24 — Deep Space Debug team minimum
 
-- Updated `public.registeredteams.check_team` so registered Deep Space Debug teams may contain 2, 3, or 4 members.
-- Hack Box and Mayday Protocol member rules and the open-team capacity checks are unchanged.
-- Applying the constraint does not update existing rows.
+- Updated `public.registeredteams.check_team` so registered and open Deep Space Debug teams may contain 2–4 members.
+- Hack Box and Mayday Protocol rules were unchanged by this migration.
 - Applied through the authenticated Supabase SQL Editor after explicit user approval. A follow-up `pg_get_constraintdef` query confirmed registered Deep Space Debug allows 2, 3, or 4 members while the other rules remain unchanged.
+
+## Version 2026-12-24 — Hack Box team size
+
+- Migration `20261224171100_allow_solo_hack_box_teams.sql` allows Hack Box teams of 1 or 2 members, both while open and after registration.
+- Updated the join-by-code, direct-add, and join-request RPCs to reject adding a third Hack Box member.
+- Mayday Protocol remains individual registration at one participant; Deep Space Debug remains 2–4 members.
+- Applied through the authenticated Supabase SQL Editor. The live constraint and all three RPC capacity guards were verified; no registration rows were edited.

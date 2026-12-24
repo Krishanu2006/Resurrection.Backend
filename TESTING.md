@@ -56,7 +56,7 @@
 
 ## Two-member Deep Space Debug teams — 2026-12-24
 
-- `node --test src/modules/teams/teams.validation.test.js src/modules/teams/team-registration.email.test.js`: 10/10 passed, including Deep Space Debug at two members and unchanged Hack Box/Mayday minimums.
+- `node --test src/modules/teams/teams.validation.test.js src/modules/teams/team-registration.email.test.js`: 10/10 passed, including Deep Space Debug at two members and the then-current Hack Box/Mayday minimums.
 - Frontend `npm run build`: passed TypeScript compilation and Vite production bundling.
 - Backend `npm run cf:deploy:dry-run`: passed.
 - No production registration request was sent: finalizing a live team changes its status and cannot be safely undone.
@@ -66,7 +66,16 @@
 
 - Confirmed the live constraint only allowed registered Deep Space Debug teams with 3 or 4 members; this caused the reported check-constraint error for a two-member team.
 - Applied the approved migration through the authenticated Supabase SQL Editor. Supabase reported `Success. No rows returned.`
-- Post-apply `pg_get_constraintdef` verification returned the live `check_team` definition, confirming registered Deep Space Debug allows 2, 3, or 4 members. Hack Box remains 2–3, Mayday Protocol remains one, and open-team capacity conditions are unchanged.
+- Post-apply `pg_get_constraintdef` verification returned the live `check_team` definition, confirming registered Deep Space Debug allows 2, 3, or 4 members. At that point Hack Box remained 2–3 and Mayday Protocol remained one.
 - Backend team tests passed 10/10; the Worker dry-run passed and production Worker version `fc4f5ada-0d8d-47eb-927a-b37ac2a05db3` deployed. Production `/api/health` returned HTTP 200.
 - Cloudflare Pages production deployment for frontend commit `cba98e2` is active. Both custom domains returned HTTP 200 and served the updated participant portal and planetarium chunks, including the Deep Space Debug 2–4 team label.
 - No production team was finalized during this check.
+
+## Hack Box solo and two-member teams — 2026-12-24
+
+- The read-only pre-migration count query returned no Hack Box team rows.
+- Applied `20261224171100_allow_solo_hack_box_teams.sql` through the authenticated Supabase SQL Editor; Supabase reported success.
+- Post-apply `pg_get_constraintdef` confirmed Hack Box registered/open sizes are limited to 1 or 2, while Deep Space Debug remains 2–4 and Mayday Protocol remains one.
+- A read-only check of `rpc_join_team_by_code`, `rpc_add_team_member`, and `rpc_join_team_from_request` confirmed each rejects adding a Hack Box member once the team has two.
+- Backend team tests: 10/10 passed, including Hack Box's one-member minimum. Frontend production build and Worker dry-run passed.
+- No production registration rows were created, finalized, or edited.

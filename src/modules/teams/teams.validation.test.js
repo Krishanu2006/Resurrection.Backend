@@ -42,8 +42,8 @@ test("Deep Space Debug team registration allows two members", () => {
   assert.equal(minimumMembersForEvent("dd"), 2);
 });
 
-test("other event registration minimums remain unchanged", () => {
-  assert.equal(minimumMembersForEvent("hk"), 2);
+test("Hack Box can register solo and Mayday remains individual", () => {
+  assert.equal(minimumMembersForEvent("hk"), 1);
   assert.equal(minimumMembersForEvent("mp"), 1);
   assert.equal(minimumMembersForEvent("unknown"), 3);
 });
