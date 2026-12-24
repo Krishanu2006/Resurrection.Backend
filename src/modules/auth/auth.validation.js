@@ -43,7 +43,7 @@ export const loginSchema = z.object({
 });
 
 export const refreshTokenSchema = z.object({
-  refreshToken: z.string().min(1, "Refresh token is required")
+  refreshToken: z.string().min(1, "Refresh token is required").optional()
 });
 
 
@@ -95,4 +95,9 @@ export const profileSchema = z.object({
 
 export const oauthUrlSchema = z.object({
   provider: z.enum(["google", "github"])
+});
+
+export const oauthSessionSchema = z.object({
+  accessToken: z.string().min(1),
+  refreshToken: z.string().min(1)
 });

@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "resurrection-api",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "api.resurrection2k27.tech",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "FRONTEND_URL": "https://login.resurrection2k27.tech",
+    "NODE_ENV": "production"
+  }
+}

@@ -17,6 +17,7 @@ leader_id int FK references Users.id not null,
 event text check in ('dd', 'hk') not null,
 status text check in ('open', 'registered') default 'open' not null,
 members int default 1 not null,
+invite_code text unique not null,
 unique (id, event),
 constraint check_team check (
 CASE
@@ -68,3 +69,15 @@ This is the current startung schema.ANY FURTHER CHANGES TO SCHEMA NEED TO BE DOC
 - **v2.0 (Phase 2 — 2026-12-18):**
   - Added `service_role` table and sequence grants in `supabase/migrations/20261218123751_phase2_grants_and_rpcs.sql`.
   - Added transactional PostgreSQL RPCs: `rpc_create_team`, `rpc_join_team_from_request`, `rpc_add_team_member`, `rpc_remove_team_member`, `rpc_delete_team`, and `rpc_delete_user` (restricted to `service_role`).
+- **v3.0 (Phase 5 — 2026-12-20):**
+  - Added required unique `invite_code TEXT` to `public.registeredteams`; existing teams receive generated codes during migration.
+  - Updated `rpc_create_team` to generate a 32-character uppercase UUID-based invite code atomically with team creation.
+  - Added `rpc_join_team_by_code` to validate and join an open team in one transaction, maintaining team counts and event membership constraints.
+  - Migration: `supabase/migrations/20261220100000_team_invite_codes.sql`.
+
+- **v4.0 (Phase 13 - 2026-12-24, pending validation):**
+  - Expand `registeredteams.event` and `teammembers.event` to accept `mp` for Mayday Protocol.
+  - Enforce exactly one member for an `mp` entry in both `open` and `registered` states.
+  - Add `rpc_register_mayday(INT)`, which locks the user row and atomically creates or returns that user's individual registered entry.
+  - Migration: `supabase/migrations/20261224120000_mayday_individual_registration.sql`.
+  - This migration has not been applied to the remote Supabase database.

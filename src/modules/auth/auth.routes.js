@@ -27,7 +27,7 @@ router.post("/oauth/session", oauthSession);
 
 // Protected routes
 router.get("/me", authenticateUser, getCurrentUser);
-router.post("/logout", authenticateUser, logout);
+router.post("/logout", logout);
 router.post("/reset-password", resetPassword);
 
 export default router;

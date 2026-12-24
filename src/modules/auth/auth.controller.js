@@ -5,8 +5,16 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   resendVerificationSchema,
-  oauthUrlSchema
+  oauthUrlSchema,
+  oauthSessionSchema
 } from "./auth.validation.js";
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  clearAuthCookies,
+  getAuthCookie,
+  setAuthCookies
+} from "./auth.cookies.js";
 import {
   registerUser,
   loginUser,
@@ -99,6 +107,7 @@ export const register = async (req, res) => {
       message: error.message,
       code: error.code,
       status: error.status,
+      name: error.name,
       details: error.details,
       hint: error.hint
     });
@@ -137,8 +146,8 @@ export const login = async (req, res) => {
 
     // 2. Authenticate participant
     const result = await loginUser(validation.data);
+    setAuthCookies(res, result.session);
 
-    // 3. Return authentication result
     return res.status(200).json({
       success: true,
       message: "Login successful",
@@ -146,11 +155,6 @@ export const login = async (req, res) => {
         user: {
           id: result.user.id,
           email: result.user.email
-        },
-        session: {
-          accessToken: result.session.access_token,
-          refreshToken: result.session.refresh_token,
-          expiresAt: result.session.expires_at
         }
       }
     });
@@ -159,7 +163,10 @@ export const login = async (req, res) => {
     console.error("Login error:", {
       message: error.message,
       code: error.code,
-      status: error.status
+      status: error.status,
+      name: error.name,
+      details: error.details,
+      hint: error.hint
     });
 
     if (error.code === "email_not_confirmed") {
@@ -203,7 +210,7 @@ export const getCurrentUser = async (req, res) => {
 
 export const refreshSession = async (req, res) => {
   try {
-    const validation = refreshTokenSchema.safeParse(req.body);
+    const validation = refreshTokenSchema.safeParse(req.body ?? {});
 
     if (!validation.success) {
       return res.status(400).json({
@@ -216,9 +223,18 @@ export const refreshSession = async (req, res) => {
       });
     }
 
-    const result = await refreshUserSession(
-      validation.data.refreshToken
-    );
+    const refreshToken = validation.data.refreshToken ||
+      getAuthCookie(req, REFRESH_TOKEN_COOKIE);
+    if (!refreshToken) {
+      clearAuthCookies(res);
+      return res.status(401).json({
+        success: false,
+        message: "Session refresh failed. Please log in again."
+      });
+    }
+
+    const result = await refreshUserSession(refreshToken);
+    setAuthCookies(res, result.session);
 
     return res.status(200).json({
       success: true,
@@ -227,11 +243,6 @@ export const refreshSession = async (req, res) => {
         user: {
           id: result.user.id,
           email: result.user.email
-        },
-        session: {
-          accessToken: result.session.access_token,
-          refreshToken: result.session.refresh_token,
-          expiresAt: result.session.expires_at
         }
       }
     });
@@ -243,6 +254,7 @@ export const refreshSession = async (req, res) => {
       status: error.status
     });
 
+    clearAuthCookies(res);
     return res.status(401).json({
       success: false,
       message: "Session refresh failed. Please log in again."
@@ -252,9 +264,15 @@ export const refreshSession = async (req, res) => {
 
 
 export const logout = async (req, res) => {
-  try {
-    await logoutUser(req.accessToken);
+  const authorization = req.headers.authorization;
+  const accessToken = authorization?.startsWith("Bearer ")
+    ? authorization.slice("Bearer ".length).trim()
+    : getAuthCookie(req, ACCESS_TOKEN_COOKIE);
 
+  try {
+    if (accessToken) await logoutUser(accessToken);
+
+    clearAuthCookies(res);
     return res.status(200).json({
       success: true,
       message: "Logout successful."
@@ -267,6 +285,7 @@ export const logout = async (req, res) => {
       status: error.status
     });
 
+    clearAuthCookies(res);
     return res.status(500).json({
       success: false,
       message: "Unable to log out. Please try again."
@@ -448,21 +467,21 @@ export const oauthUrl = async (req, res) => {
 
 export const oauthSession = async (req, res, next) => {
   try {
-    const { accessToken } = req.body;
-
-    if (!accessToken) {
+    const validation = oauthSessionSchema.safeParse(req.body);
+    if (!validation.success) {
       return res.status(400).json({
         success: false,
-        message: "Access token is required."
+        message: "A complete sign-in session is required."
       });
     }
 
-    const result = await authenticateOAuthUser(accessToken);
+    const result = await authenticateOAuthUser(validation.data);
+    setAuthCookies(res, result.session);
 
     return res.status(200).json({
       success: true,
       message: "OAuth authentication successful.",
-      data: result
+      data: { user: result.user }
     });
   } catch (error) {
     next(error);

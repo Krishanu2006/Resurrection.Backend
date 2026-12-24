@@ -39,16 +39,11 @@ export const registerUser = async ({
 // USER-SCOPED SUPABASE CLIENT
 // --------------------------------------------------
 
-const createUserClient = (accessToken) => {
+const createUserClient = () => {
   return createClient(
     env.supabaseUrl,
     env.supabasePublishableKey,
     {
-      global: {
-        headers: {
-          Authorization: `Bearer ${accessToken}`
-        }
-      },
       auth: {
         autoRefreshToken: false,
         persistSession: false,
@@ -58,23 +53,24 @@ const createUserClient = (accessToken) => {
   );
 };
 
-export const authenticateOAuthUser = async (accessToken) => {
-  // 1. Create a user-scoped Supabase client.
-  const userSupabase = createUserClient(accessToken);
-
-  // 2. Verify the access token and retrieve the authenticated user.
-  const { data, error } = await userSupabase.auth.getUser();
+export const authenticateOAuthUser = async ({ accessToken, refreshToken }) => {
+  const userSupabase = createUserClient();
+  const { data, error } = await userSupabase.auth.setSession({
+    access_token: accessToken,
+    refresh_token: refreshToken
+  });
 
   if (error) {
     throw error;
   }
 
-  if (!data.user) {
+  if (!data.user || !data.session) {
     throw new Error("Invalid or expired authentication session.");
   }
 
   return {
-    user: data.user
+    user: data.user,
+    session: data.session
   };
 };
 

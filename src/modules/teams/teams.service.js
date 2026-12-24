@@ -36,14 +36,21 @@ export const searchTeams = async ({ q, event, status, limit, offset }) => {
 export const getMyTeams = async (userId) => {
   const { data, error } = await supabaseAdmin
     .from("teammembers")
-    .select("role, registeredteams(id, name, leader_id, event, status, members)")
+    .select("role, registeredteams(id, name, leader_id, event, status, members, invite_code, teammembers(role, users(id, name, college)))")
     .eq("user_id", userId);
 
   if (error) throw error;
-  return (data || []).map((row) => ({
-    ...row.registeredteams,
-    myRole: row.role
-  }));
+  return (data || []).map((row) => {
+    const team = row.registeredteams;
+    return {
+      ...team,
+      myRole: row.role,
+      memberList: (team.teammembers || []).map((member) => ({
+        role: member.role,
+        ...member.users
+      }))
+    };
+  });
 };
 
 export const getTeamById = async (teamId) => {
@@ -81,6 +88,25 @@ export const createTeamTx = async (userId, { name, event }) => {
     p_user_id: userId,
     p_name: name,
     p_event: event
+  });
+
+  if (error) throw error;
+  return data;
+};
+
+export const registerMaydayTx = async (userId) => {
+  const { data, error } = await supabaseAdmin.rpc("rpc_register_mayday", {
+    p_user_id: userId
+  });
+
+  if (error) throw error;
+  return data;
+};
+
+export const joinTeamByCodeTx = async (userId, inviteCode) => {
+  const { data, error } = await supabaseAdmin.rpc("rpc_join_team_by_code", {
+    p_user_id: userId,
+    p_invite_code: inviteCode
   });
 
   if (error) throw error;
@@ -146,15 +172,46 @@ export const registerTeamFinal = async (teamId, leaderId) => {
     throw err;
   }
 
+  const minimumMembers = existing.event === "hk" ? 2 : existing.event === "mp" ? 1 : 3;
+  if (existing.members < minimumMembers) {
+    const eventName = existing.event === "hk" ? "Hack Box" : existing.event === "mp" ? "Mayday Protocol" : "Deep Space Debug";
+    const memberLabel = existing.event === "mp" ? "participant" : "team members";
+    const err = new Error(`${eventName} requires at least ${minimumMembers} ${memberLabel} to register.`);
+    err.code = "22023";
+    throw err;
+  }
+
   const { data, error } = await supabaseAdmin
     .from("registeredteams")
     .update({ status: "registered" })
     .eq("id", teamId)
+    .eq("status", "open")
     .select()
-    .single();
+    .maybeSingle();
 
   if (error) throw error;
+  if (!data) {
+    const err = new Error("Team is already registered");
+    err.code = "22023";
+    throw err;
+  }
   return data;
+};
+
+export const getTeamRegistrationRecipients = async (teamId) => {
+  const { data, error } = await supabaseAdmin
+    .from("teammembers")
+    .select("user_id, users(name, mail)")
+    .eq("team_id", teamId);
+
+  if (error) throw error;
+  return (data || [])
+    .filter((member) => member.users?.mail)
+    .map((member) => ({
+      userId: member.user_id,
+      name: member.users.name,
+      email: member.users.mail
+    }));
 };
 
 export const addMemberTx = async (teamId, leaderId, targetUserId) => {

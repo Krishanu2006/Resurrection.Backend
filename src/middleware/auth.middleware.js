@@ -1,25 +1,19 @@
 
 import { supabase, supabaseAdmin } from "../config/supabase.js";
+import { ACCESS_TOKEN_COOKIE, getAuthCookie } from "../modules/auth/auth.cookies.js";
 
 export const authenticateUser = async (req, res, next) => {
   try {
     // 1. Extract the Authorization header
     const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Authentication required. Please provide an access token."
-      });
-    }
-
-    // 2. Extract the access token
-    const accessToken = authHeader.split(" ")[1];
+    const accessToken = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice("Bearer ".length).trim()
+      : getAuthCookie(req, ACCESS_TOKEN_COOKIE);
 
     if (!accessToken) {
       return res.status(401).json({
         success: false,
-        message: "Invalid authorization header."
+        message: "Authentication required. Please provide an access token."
       });
     }
 

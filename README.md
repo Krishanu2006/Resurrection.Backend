@@ -16,6 +16,7 @@ The backend follows a modular route → validation → controller → service ar
 | Supabase PostgreSQL | Relational database & transactional RPCs     |
 | Zod                 | Request payload & query validation           |
 | Helmet & CORS       | HTTP security headers & cross-origin support |
+| Cloudflare Workers  | Serverless hosting for the Express API       |
 
 ---
 
@@ -37,18 +38,21 @@ Resurrection.Backend/
 │   ├── utils/
 │   │   └── http.js
 │   ├── app.js
-│   └── server.js
+│   ├── server.js
+│   └── worker.js
 ├── supabase/
 │   └── migrations/
 │       ├── 20261218123225_init_phase1_schema.sql
-│       └── 20261218123751_phase2_grants_and_rpcs.sql
+│       ├── 20261218123751_phase2_grants_and_rpcs.sql
+│       └── 20261220100000_team_invite_codes.sql
 ├── prompt/
 │   ├── RULES.md
 │   ├── SCHEMA.md
 │   └── UPDATE.md
 ├── memory/
 │   ├── DOCUMENTATION.md
-│   └── TESTING..md
+│   └── TESTING.md
+├── wrangler.jsonc
 └── package.json
 ```
 
@@ -64,8 +68,12 @@ NODE_ENV=development
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
 SUPABASE_SECRET_KEY=your_supabase_secret_key
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:3000
+RESEND_API_KEY=your_resend_api_key
+RESEND_FROM_EMAIL=Resurrection 2027 <hello@your-verified-domain.com>
 ```
+
+Configure `RESEND_API_KEY` and verify the sender domain in Resend before finalizing teams. Team registration sends a personalized welcome email with the team ID to each member.
 
 Install dependencies and run:
 
@@ -82,17 +90,44 @@ Health check endpoints:
 
 ---
 
+## Cloudflare Workers deployment
+
+The existing Express application can run locally with Node.js or on Cloudflare
+Workers through `src/worker.js`. The Worker uses Cloudflare's Node.js HTTP
+server compatibility layer; the route, controller, service, and database
+architecture remain unchanged.
+
+1. Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and
+   `SUPABASE_SECRET_KEY` as Cloudflare Worker secrets. Also configure
+   `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and
+   `ADMIN_TOKEN_SECRET` when those features are enabled. Never put secret
+   values in `wrangler.jsonc` or source control.
+2. `wrangler.jsonc` configures `api.resurrection2k27.tech` as the API custom
+   domain and sets `FRONTEND_URL` to `https://login.resurrection2k27.tech` so
+   confirmation, recovery, and OAuth callbacks use the configured account host.
+3. Run `npm run cf:deploy:dry-run` to validate the Worker bundle, then
+   `npm run cf:deploy` after authenticating Wrangler with the intended account.
+4. Configure the separate frontend Pages build with
+   `VITE_API_BASE_URL=https://api.resurrection2k27.tech/api` and publish its
+   Vite `dist` output as a separate Pages project. Leave the existing
+   `link-resurrection` Pages project untouched.
+
+For local Worker development, use Wrangler's local secrets mechanism (such as
+`.dev.vars`, which must not be committed) and run `npm run cf:dev`. The regular
+`npm run dev` Node.js server continues to read the local `.env`.
+
 ## 4. Database Schema & Events
 
-Two events are supported:
+Three event tracks are supported:
 
-- **`dd`** (Dead Space Debug): `open` (< 5 members), `registered` (3 or 4 members)
-- **`hk`** (HackBox): `open` (< 4 members), `registered` (2 or 3 members)
+- **`dd`** (Deep Space Debug): `open` (< 5 members), `registered` (3 or 4 members)
+- **`hk`** (Hack Box): `open` (< 4 members), `registered` (2 or 3 members)
+- **`mp`** (Mayday Protocol): individual registration only; one verified participant per registration
 
 Tables (see `prompt/SCHEMA.md`):
 
 - `users`: `id`, `auth_id` (FK `auth.users`), `name`, `phone` (10 digits, immutable), `mail` (immutable), `college`, `utype` (`admin` | `validated` | `unvalidated`)
-- `registeredteams`: `id`, `name`, `leader_id`, `event` (`dd` | `hk`), `status` (`open` | `registered`), `members`, `check_team` constraint
+- `registeredteams`: `id`, `name`, `leader_id`, `event` (`dd` | `hk`), `status` (`open` | `registered`), `members`, unique `invite_code`, `check_team` constraint
 - `teammembers`: `(user_id, team_id)` PK, `event`, `role` (`leader` | `member`), `UNIQUE (user_id, event)`
 - `teamrequest`: `id`, `tid`, `req_from`, `status` (`approved` | `pending` | `rejected`), `UNIQUE (tid, req_from)`
 
@@ -280,6 +315,8 @@ curl http://localhost:5000/api/teams/my \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
+The response includes each team's invite code and the member roster (name and college).
+
 #### `GET /api/teams/:teamId` — Get team details & member list (Authenticated)
 
 ```bash
@@ -287,7 +324,7 @@ curl http://localhost:5000/api/teams/1 \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
-#### `POST /api/teams` — Create team (`open`, `members = 1`, caller becomes `leader`) (Validated)
+#### `POST /api/teams` — Create a Deep Space Debug or Hack Box team (`open`, `members = 1`) (Validated)
 
 ```bash
 curl -X POST http://localhost:5000/api/teams \
@@ -298,6 +335,21 @@ curl -X POST http://localhost:5000/api/teams \
     "event": "hk"
   }'
 ```
+
+The response includes the generated `invite_code`. Share it with teammates so they can sign up, complete their participant profile, and join the team.
+
+#### `POST /api/teams/join` — Join a team using its invite code (Validated)
+
+```bash
+curl -X POST http://localhost:5000/api/teams/join \
+  -H "Authorization: Bearer <ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inviteCode": "<32-CHARACTER-TEAM-CODE>"
+  }'
+```
+
+The join is transactional. It rejects invalid or closed codes, full teams, unvalidated accounts, and users already on a team for that event.
 
 #### `PATCH /api/teams/:teamId` — Update team name while `open` (Leader only)
 
@@ -317,6 +369,13 @@ curl -X POST http://localhost:5000/api/teams/1/register \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
+Final registration requires 2–3 members for HackBox (`hk`) or 3–4 members for Dead Space Debug (`dd`). Registration closes the team to new members.
+
+#### `POST /api/teams/mayday/register` — Register an individual for Mayday Protocol (Validated)
+
+This endpoint records one verified participant and marks the entry registered atomically. It is idempotent for a participant who has already registered. A confirmation email is sent when Resend is configured; email delivery failure does not undo the registration.
+After finalizing, each member receives a personalized welcome email with the team ID. If delivery is partial, the leader can retry from the dashboard.
+
 #### `POST /api/teams/:teamId/members` — Add member directly (Leader only, transactional)
 
 ```bash
@@ -335,12 +394,14 @@ curl -X DELETE http://localhost:5000/api/teams/1/members/2 \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
 
-#### `DELETE /api/teams/:teamId` — Delete team (Leader only, allowed only when `members = 1`, transactional)
+#### `DELETE /api/teams/:teamId` — Delete open team (Leader only, transactional)
 
 ```bash
 curl -X DELETE http://localhost:5000/api/teams/1 \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
+
+Deleting an open team removes all of its memberships and pending join requests, so every teammate can join another team. Registered teams cannot be deleted.
 
 ---
 
@@ -391,3 +452,7 @@ curl -X POST http://localhost:5000/api/requests/1/reject \
 curl -X DELETE http://localhost:5000/api/requests/1 \
   -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
+
+## Admin console
+
+Configure `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a random `ADMIN_TOKEN_SECRET` in the backend environment to enable the separate administrator console. Keep the password and signing secret out of frontend code and source control. Admin login is `POST /api/admin/login`; the protected `GET /api/admin/teams` route returns paginated team and member records for the admin dashboard.
