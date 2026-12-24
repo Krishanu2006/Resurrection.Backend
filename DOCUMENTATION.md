@@ -36,3 +36,11 @@ No Supabase tables, functions, or schema were changed in this phase.
 - Updated frontend and backend finalization validation to allow a solo Hack Box team.
 - Added migration `20261224171100_allow_solo_hack_box_teams.sql` to allow Hack Box teams of 1–2 members and reject a third member through the database RPCs.
 - The authenticated Supabase SQL Editor applied the migration after a read-only check found no existing Hack Box team rows. The live constraint and capacity guards were verified; no user or team rows were changed.
+
+## API health and Supabase inactivity report — 2026-12-24
+
+- `/api/health` now verifies the API and performs a bounded, read-only Supabase query (`users.id`, limit 1). `/api/health/inactivity` exposes the same report for monitoring clients; legacy `/health` and `/` aliases remain.
+- Successful checks return HTTP 200. If Supabase is unavailable, the endpoint returns HTTP 503 with API and Supabase status fields, a timestamp, and no database error details.
+- The inactivity report states the documented seven-day Free Plan low-activity window, but marks the actual last-activity time and pause estimate as unavailable because Supabase does not expose that timer through the project API.
+- This endpoint is a connectivity check, not a supported keep-awake mechanism. Supabase documents upgrading to Pro as the way to guarantee no inactivity pause. No project plan or billing setting was changed.
+- No Supabase schema, table, function, or data was changed.

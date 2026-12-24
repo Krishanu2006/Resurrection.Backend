@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import app from "./app.js";
+import { createApp } from "./app.js";
 
 let server;
 let baseUrl;
+const app = createApp({
+  healthCheck: (_req, res) => res.status(200).json({ success: true })
+});
 
 before(async () => {
   server = app.listen(0);
@@ -45,4 +48,11 @@ test("rejects state-changing requests from unrelated browser origins", async () 
     success: false,
     message: "Requests from this origin are not allowed."
   });
+});
+
+test("mounts an inactivity report health endpoint", async () => {
+  const response = await fetch(`${baseUrl}/api/health/inactivity`);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { success: true });
 });

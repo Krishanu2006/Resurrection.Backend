@@ -90,3 +90,24 @@
 - Worker dry-run passed. Commit `338f4e3` was pushed to `main` and deployed as Worker version `d33dfbf1-0a71-4436-80f4-2cf21610c2ac`.
 - Production `GET https://api.resurrection2k27.tech/api/admin/registrations` without a token returns JSON HTTP 401; production `/api/health` returns HTTP 200.
 - The authenticated registration payload was not queried during verification, to avoid retrieving participant personal data unnecessarily.
+
+## API health and inactivity report — 2026-12-24
+
+### Routes
+
+- `GET /api/health`: probes Supabase with one read-only `users.id` lookup capped at one row; returns `200` when reachable or `503` when unavailable.
+- `GET /api/health/inactivity`: returns the same health and inactivity report for monitoring clients.
+- `GET /health` and `GET /`: retain their compatibility aliases and use the enhanced health response.
+
+### Local verification
+
+- `node --test` in the standalone Worker repository: 27/27 passed.
+- `node --test` in the mirrored backend used by the main site CI: 26/26 passed.
+- `npm run cf:deploy:dry-run`: passed with Wrangler 4.176.0.
+- Local `GET http://127.0.0.1:5010/api/health` against the configured Supabase project returned `200`, `api.status=healthy`, and `supabase.status=healthy`.
+- Unit tests confirmed the probe requests only one `users.id` value, propagates database errors to the controller, returns `503` on database failure, and does not expose database error details.
+- No schema changes or database writes were made.
+
+### Production verification
+
+- Pending Cloudflare Worker deployment and remote route check.
