@@ -110,4 +110,7 @@
 
 ### Production verification
 
-- Pending Cloudflare Worker deployment and remote route check.
+- Cloudflare Worker version `7002578c-f6c8-4332-b2f2-fce97dc96a10` deployed successfully.
+- Production `GET https://api.resurrection2k27.tech/api/health`: `200`, `api.status=healthy`, `supabase.status=healthy`.
+- Production `GET https://api.resurrection2k27.tech/api/health/inactivity`: `200` with the seven-day policy, while explicitly reporting that Supabase's exact inactivity clock and last-activity timestamp are not observable through the project API.
+- No Supabase plan, schema, table, function, or data changes were made.
