@@ -81,3 +81,12 @@
 - Worker version `779a9ff4-b4d3-4190-8480-762ea8cf90db` deployed; production `/api/health` returned HTTP 200.
 - Cloudflare Pages production deployment for commit `410d22b` is active. Both app domains return HTTP 200 and serve the participant bundle with a one-member Hack Box minimum and the 1–2 team label.
 - No production registration rows were created, finalized, or edited.
+
+## Admin registrations endpoint
+
+- Added the admin-session-protected `GET /api/admin/registrations` route. It combines Supabase Auth accounts with application profile fields linked by `auth_id`; it does not expose the roster without an admin session.
+- Backend tests: 12/12 passed, including profile/provider mapping, empty identity fallback, explicit invalid-response handling, and the existing team registration cases.
+- Local `GET http://localhost:5000/api/admin/registrations` without a token returns JSON HTTP 401 instead of the prior missing-route 404.
+- Worker dry-run passed. Commit `338f4e3` was pushed to `main` and deployed as Worker version `d33dfbf1-0a71-4436-80f4-2cf21610c2ac`.
+- Production `GET https://api.resurrection2k27.tech/api/admin/registrations` without a token returns JSON HTTP 401; production `/api/health` returns HTTP 200.
+- The authenticated registration payload was not queried during verification, to avoid retrieving participant personal data unnecessarily.
